@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brokers tool</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=12171510">
+</head>
+<body>
+  <!-- The page background (Tuike, 2026-12-15): blurred blue shapes over grey, with a fine grain. It sits
+       behind the logo, the tabs and the top bar; the sheet under the tabs is plain. -->
+  <div id="backdrop" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></div>
+
+  <header id="toolbar">
+    <span class="brand">
+      <span class="title">Brokers tool</span>
+      <span id="beta" tabindex="0" aria-describedby="beta-info" hidden><span id="beta-label"></span><span id="beta-info" role="tooltip"></span></span>
+    </span>
+    <span class="menus">
+      <!-- File and Help are two small menus (TOP_MENUS in js/config.js). -->
+      <span class="menu-wrap">
+        <button id="file-toggle" type="button" class="menu-toggle" aria-expanded="false" aria-controls="file-menu"></button>
+        <div id="file-menu" class="menu" hidden>
+          <button id="open-file" type="button"></button>
+          <button id="clear-board" type="button" class="danger"></button>
+        </div>
+      </span>
+      <span class="menu-wrap">
+        <button id="help-toggle" type="button" class="menu-toggle" aria-expanded="false" aria-controls="help-menu"></button>
+        <div id="help-menu" class="menu" hidden>
+          <button id="instructions-toggle" type="button" aria-expanded="false" aria-controls="instructions-panel"></button>
+          <button id="demo" type="button" aria-pressed="false"></button>
+        </div>
+      </span>
+    </span>
+    <input type="file" id="file-input" accept=".json,application/json" hidden>
+  </header>
+
+  <!-- The steps as tabs on top of the sheet, and Save as a narrower tab after them. -->
+  <nav id="view-switch"></nav>
+
+  <main id="stage">
+    <div id="notice" hidden>
+      <span id="notice-text"></span>
+      <button id="notice-close" type="button">Dismiss</button>
+    </div>
+
+    <button id="aim-title" type="button">
+      <span id="aim-label"></span>
+      <span id="aim-text"></span>
+    </button>
+
+    <p id="board-hint"></p>
+
+    <!-- The step's sentence and guidance, at the top left of the board (Observe). -->
+    <div id="view-caption">
+      <strong id="view-question"></strong>
+      <span id="view-how"></span>
+    </div>
+
+    <!-- The board. (After the aim and the step's text, so that Tab reaches them first and then the cards.) -->
+    <svg id="board" xmlns="http://www.w3.org/2000/svg" tabindex="-1"></svg>
+
+    <!-- Analyze: the analyses listed in a column on the left, and the chosen one's question over the chart. -->
+    <aside id="analysis-side" hidden></aside>
+    <div id="analysis-head" hidden></div>
+
+    <div id="connection-menu" hidden>
+      <button type="button" data-arrow="none"></button>
+      <button type="button" data-arrow="one"></button>
+      <button type="button" data-arrow="both"></button>
+      <button type="button" data-arrow="reverse"></button>
+    </div>
+
+    <!-- Asked beside a card when Backspace or Delete is pressed on it. -->
+    <div id="delete-ask" role="alertdialog" hidden>
+      <span id="delete-ask-text"></span>
+      <button id="delete-ask-keep" type="button"></button>
+      <button id="delete-ask-ok" type="button"></button>
+    </div>
+
+    <!-- The board's own tools, floating at the bottom of the board. -->
+    <div id="dock" role="toolbar">
+      <button id="undo" type="button" class="tool"><span aria-hidden="true">&#8630;</span></button>
+      <button id="redo" type="button" class="tool"><span aria-hidden="true">&#8631;</span></button>
+      <i class="sep"></i>
+      <button id="zoom-out" type="button" class="tool"><span aria-hidden="true">&minus;</span></button>
+      <button id="zoom-fit" type="button" class="tool"></button>
+      <button id="zoom-in" type="button" class="tool"><span aria-hidden="true">+</span></button>
+      <i class="sep"></i>
+      <button id="add-note" type="button" class="tool"></button>
+      <button id="add-action" type="button" class="tool" hidden>+ Action</button>
+      <button id="add-factor" type="button" class="primary"></button>
+    </div>
+
+    <!-- A note is typed in place on the board. -->
+    <div id="editor" class="editor" hidden></div>
+
+    <!-- The pages that take the place of the board: Reflect, Articulate, Save. -->
+    <div id="page" hidden></div>
+
+    <!-- An observation opens as a large card in the middle, over the dimmed sheet. -->
+    <div id="card-scrim" hidden>
+      <div id="card" role="dialog" aria-modal="true" aria-labelledby="card-label"></div>
+    </div>
+
+    <button id="next-step" type="button"><span id="next-step-text"></span> <span aria-hidden="true">&rarr;</span></button>
+
+    <div id="instructions-panel" class="panel" hidden>
+      <div class="body">
+        <ol id="instructions-list"></ol>
+        <ul id="instructions-tips"></ul>
+        <p id="instructions-contact" hidden></p>
+      </div>
+    </div>
+  </main>
+
+  <!-- The tour of the tool on the demo board (js/tour.js): switched off for now (TOUR_ON in js/config.js). -->
+  <footer id="tour" hidden>
+    <p id="tour-caption"><span id="tour-step"></span><span id="tour-text"></span></p>
+    <button id="tour-back" type="button"></button>
+    <span id="tour-count"></span>
+    <button id="tour-next" type="button" class="primary"></button>
+    <button id="tour-replay" type="button" class="link"></button>
+    <button id="tour-leave" type="button"></button>
+  </footer>
+  <svg id="tour-spot" xmlns="http://www.w3.org/2000/svg" hidden><mask id="tour-mask"><rect width="100%" height="100%" fill="#fff"></rect><g id="tour-holes"></g></mask><rect class="wash" width="100%" height="100%" mask="url(#tour-mask)"></rect><rect class="frame"></rect></svg>
+  <div id="tour-welcome" hidden>
+    <div class="dialog-box" role="dialog" aria-labelledby="tour-welcome-title">
+      <h2 id="tour-welcome-title"></h2>
+      <p id="tour-welcome-lead"></p>
+      <ol id="tour-welcome-steps"></ol>
+      <p id="tour-welcome-note"></p>
+      <p id="tour-welcome-offer"></p>
+      <div class="dialog-actions">
+        <button id="tour-welcome-no" type="button"></button>
+        <button id="tour-welcome-yes" type="button" class="primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Says that the tool is in beta, and which version: shown on the first visit (BETA.notice in js/config.js). -->
+  <div id="beta-notice" hidden>
+    <div class="dialog-box" role="dialog" aria-modal="true" aria-labelledby="beta-notice-title">
+      <p id="beta-notice-label"></p>
+      <h2 id="beta-notice-title"></h2>
+      <div id="beta-notice-text"></div>
+      <p id="beta-notice-contact"></p>
+      <div class="dialog-actions">
+        <button id="beta-notice-ok" type="button" class="primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Before the tool itself, on a new board (WELCOME in js/config.js), and when the browser already holds
+       work (WELCOME_BACK): a white window over the dimmed tool. -->
+  <div id="welcome" hidden>
+    <div id="welcome-back" class="welcome-page" role="dialog" aria-modal="true" aria-labelledby="back-title" hidden>
+      <h1 id="back-title"></h1>
+      <h2 id="back-question"></h2>
+      <div id="back-options" class="welcome-options"></div>
+      <div id="back-continue" class="welcome-foot back-foot" hidden>
+        <button id="back-browser" type="button" class="primary"></button>
+        <button id="back-file" type="button"></button>
+      </div>
+      <div id="back-new" hidden>
+        <p id="back-warning" class="welcome-more"></p>
+        <div class="welcome-foot">
+          <button id="back-start" type="button" class="primary"></button>
+          <button id="back-save" type="button"></button>
+        </div>
+      </div>
+    </div>
+    <!-- Six screens: the welcome, one for each step, last the choice of aim (WELCOME.steps). The words, the
+         dots and the buttons are in the left half; the picture, or the choice, fills the right half. -->
+    <div id="welcome-page" class="welcome-page" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+      <div id="welcome-left">
+        <div id="welcome-dots"></div>
+        <div id="welcome-words">
+          <h1 id="welcome-title"></h1>
+          <div id="welcome-text"></div>
+        </div>
+        <div id="welcome-foot" class="welcome-foot">
+          <button id="welcome-prev" type="button"></button>
+          <button id="welcome-start" type="button" class="primary"></button>
+          <button id="welcome-skip" type="button"></button>
+        </div>
+      </div>
+      <div id="welcome-right">
+        <div id="welcome-image"></div>
+        <div id="welcome-choice" hidden>
+          <h2 id="welcome-question"></h2>
+          <div id="welcome-options" class="welcome-options"></div>
+          <p id="welcome-later" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialog" hidden>
+    <div class="dialog-box" role="dialog" aria-modal="true" aria-labelledby="dialog-text">
+      <p id="dialog-text"></p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" type="button">Cancel</button>
+        <button id="dialog-save" type="button" hidden>Save file first</button>
+        <button id="dialog-ok" type="button" class="primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js?v=12171510"></script>
+  <script src="js/demo.js?v=12171510"></script>
+  <script src="js/examples.js?v=12171510"></script>
+  <script src="js/interviews.local.js?v=12171510" onerror="this.remove()"></script>
+  <script src="js/examples-start.js?v=12171510"></script>
+  <script src="js/state.js?v=12171510"></script>
+  <script src="js/canvas.js?v=12171510"></script>
+  <script src="js/editor.js?v=12171510"></script>
+  <script src="js/pages.js?v=12171510"></script>
+  <script src="js/tour.js?v=12171510"></script>
+  <script src="js/ui.js?v=12171510"></script>
+  <script src="js/io.js?v=12171510"></script>
+  <script src="js/main.js?v=12171510"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 window.BT = window.BT || {};
 
 // The frame around the work: the tabs of the steps, the File and Help menus, the board's floating tools,
-// Next, the column of analyses in Analyze, the welcome windows, notices, the confirmation dialog and
+// Next, Analyze's page of analyses and panel, the front page and the other start windows, notices, the confirmation dialog and
 // keyboard shortcuts. (The new look: Tuike's interaction spec of 14 to 16 December 2026.)
 BT.ui = (function () {
   const C = BT.config, S = BT.state, V = BT.canvas, E = BT.editor, P = BT.pages;
@@ -198,7 +198,7 @@ BT.ui = (function () {
   // another version in C.SHARED are swapped in place, and swapped back for the broker's own aim.
   let alone = null, wordsFor = null;
   function useWords() {
-    const T = C.SHARED, mode = S.getMode() === 'shared' && T ? 'shared' : 'own';
+    const T = C.SHARED, mode = C.AIM_CHOICE && S.getMode() === 'shared' && T ? 'shared' : 'own';
     if (!T || mode === wordsFor) return;
     const carryQ = (T.CARRY && T.CARRY.questions) || {}, asp = T.ASPIRATION || {};
     if (!alone) {
@@ -221,12 +221,19 @@ BT.ui = (function () {
     if (S.setMode(mode)) goStep(step);
   };
 
-  // ---- the welcome windows ----
+  // ---- before the tool: the front page, the intro, coming back ----
 
-  // The welcome window covers the tool while the broker's own board is new: nothing on it and no choice made.
-  // With ?welcome in the address it shows once on any board, to see it or to change the choice.
-  let asked = /[?&]welcome\b/.test(window.location.search);
-  let picked = '';
+  // The tool always opens on the front page (Tuike, 17 December 2026). From it: the intro, one screen for
+  // each step and then the choice of aim; or the pages for coming back, where a saved file is opened or a
+  // new piece of work is started (which also asks for the choice of aim). Whichever way, the tool then
+  // slides up into Reflect, at its first question.
+  // `start`: which window is showing. '' (none: the tool is in use), 'front', 'intro' (at `screen`, 1 to
+  // the number of steps), 'aim' (`aimFrom` says where it was reached from, and so where Back leads),
+  // 'back' (continue or start anew), 'file' (choose a file) or 'chosen' (the file that was chosen).
+  let start = '', screen = 1, aimFrom = 'intro', picked = '', chosen = null, leaving = false;
+  function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function ownWork() { return !S.ownBoardEmpty(); }
+
   function pick(id) {
     picked = id;
     const o = C.WELCOME.options.filter(function (x) { return x.id === id; })[0];
@@ -241,32 +248,33 @@ BT.ui = (function () {
     $('welcome-later').textContent = C.WELCOME.later || '';
     $('welcome-later').classList.remove('missing');
   }
-  // Whether the page that asks about earlier work is showing: from the opening of the tool in a browser
-  // that holds work, until one of its ways on is taken.
-  let back = false;
-  function syncWelcome() {
-    const W = C.WELCOME, show = !!W && !S.inDemo() && !BT.startExample && (asked || (!S.getMode() && S.ownBoardEmpty()));
-    asked = false;
-    $('welcome').hidden = !show && !back;
-    $('welcome-back').hidden = !back;
-    $('welcome-page').hidden = back;
-    // While a welcome window shows, the tool behind it is set aside: it cannot be clicked or reached by Tab.
-    ['toolbar', 'view-switch', 'stage'].forEach(function (id) { $(id).inert = show || back; });
-    // It opens with the board's choice showing, if there is one; on a new board with neither chosen.
-    if (show) { pick(S.getMode()); showScreen(0); }
-    if (back) setTimeout(function () { const b = $('back-options').querySelector('button'); if (b && !$('welcome-back').hidden) b.focus(); }, 60);
-  }
-  // The screens of the welcome window: 0 is the welcome, then one for each of WELCOME.steps, and last the
-  // choice of aim. Skip goes straight to the choice, so the tool never opens without one.
-  let screen = 0;
   function stepLabel(id) { return stepDefs().filter(function (x) { return x && x.id === id; })[0]; }
-  // A screen's picture, which fills the right half, or the words that stand in for it while there is none.
-  function picture(src) {
+  // A step's picture fills the right half. It lies in a square of 540 by 540, the size it was drawn for,
+  // which is made larger or smaller with the window, so that the moving cursor of js/intro.js stays in place.
+  function fitScene() {
+    const boxEl = $('welcome-image'), scene = boxEl.querySelector('.scene');
+    if (!scene || !boxEl.offsetWidth) return;
+    const k = Math.max(boxEl.offsetWidth / 540, boxEl.offsetHeight / 540);
+    scene.style.transform = 'translate(' + ((boxEl.offsetWidth - 540 * k) / 2) + 'px,' + ((boxEl.offsetHeight - 540 * k) / 2) + 'px) scale(' + k + ')';
+  }
+  function picture(src, play) {
     const boxEl = $('welcome-image');
     boxEl.textContent = '';
-    boxEl.classList.toggle('empty', !src);
+    boxEl.className = src ? '' : 'empty';
     if (!src) { boxEl.textContent = N.pictureToCome; return; }
-    const img = document.createElement('img');
+    const scene = make('div', 'scene'), img = document.createElement('img');
+    img.src = src;
+    img.alt = '';
+    scene.appendChild(img);
+    boxEl.appendChild(scene);
+    fitScene();
+    if (play) BT.intro.play(scene, play);
+  }
+  // The front page has Tuike's drawing in place of a picture of the tool.
+  function drawing(src) {
+    const boxEl = $('welcome-image'), img = document.createElement('img');
+    boxEl.textContent = '';
+    boxEl.className = 'drawing';
     img.src = src;
     img.alt = '';
     boxEl.appendChild(img);
@@ -285,57 +293,186 @@ BT.ui = (function () {
       parent.appendChild(p);
     });
   }
-  function showScreen(n) {
+
+  function showStart(view, n) {
     const W = C.WELCOME, steps = W.steps || [];
-    screen = Math.max(0, Math.min(n, steps.length + 1));
-    const s = steps[screen - 1], last = screen === steps.length + 1;
-    const title = $('welcome-title');
-    title.textContent = '';
-    if (s) {
-      // A step's screen: its number in blue, as on the tabs, then its name.
-      const def = stepLabel(s.step), parts = def ? labelParts(def) : { num: '', name: '' };
-      title.appendChild(make('em', '', parts.num));
-      title.appendChild(document.createTextNode(parts.name));
-      paragraphs($('welcome-text'), s.text);
-      picture(s.image);
-    } else if (last) {
-      title.textContent = W.aim || '';
-      paragraphs($('welcome-text'), W.intro);
+    start = view;
+    if (view === 'intro') screen = Math.max(1, Math.min(n || 1, steps.length));
+    const paged = view === 'front' || view === 'intro' || view === 'aim';
+    $('welcome').hidden = false;
+    $('welcome-page').hidden = !paged;
+    $('welcome-back').hidden = paged;
+    BT.intro.stop();
+    let focus = null;
+    if (paged) {
+      const s = view === 'intro' ? steps[screen - 1] : null, aim = view === 'aim', front = view === 'front';
+      const title = $('welcome-title');
+      title.textContent = '';
+      if (s) {
+        // A step's screen: its number in blue, as on the tabs, then its name.
+        const def = stepLabel(s.step), parts = def ? labelParts(def) : { num: '', name: '' };
+        title.appendChild(make('em', '', parts.num));
+        title.appendChild(document.createTextNode(parts.name));
+        paragraphs($('welcome-text'), s.text);
+        picture(s.image, s.play);
+      } else if (aim && !C.AIM_CHOICE) {
+        // While the choice of aim is parked, the intro's last screen says that the intro is over and
+        // that Start opens the tool (Iida, 2026-12-18).
+        title.textContent = W.ready.title;
+        paragraphs($('welcome-text'), W.ready.text);
+        drawing(W.ready.image);
+      } else if (aim) {
+        title.textContent = W.aim || '';
+        paragraphs($('welcome-text'), W.intro);
+      } else {
+        title.textContent = W.title;
+        paragraphs($('welcome-text'), W.text);
+        drawing(W.image);
+      }
+      $('welcome-image').hidden = aim && !!C.AIM_CHOICE;
+      $('welcome-choice').hidden = !aim || !C.AIM_CHOICE;
+      $('front-options').hidden = !front;
+      $('welcome-page').classList.toggle('front', front);
+      $('welcome-foot').hidden = front;
+      // One dot for each step and one for the choice of aim. None on the front page, nor when the choice
+      // is reached from Start anew.
+      const dots = $('welcome-dots').children, at = aim ? steps.length : screen - 1;
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].classList.toggle('on', i === at);
+        if (i === at) dots[i].setAttribute('aria-current', 'step'); else dots[i].removeAttribute('aria-current');
+      }
+      $('welcome-dots').hidden = front || (aim && aimFrom === 'back');
+      // Skip intro shows until the screen before the choice, where Next does the same.
+      $('welcome-skip').hidden = !(view === 'intro' && screen < steps.length);
+      $('welcome-start').textContent = aim ? W.start : W.next;
+      focus = front ? $('front-options').querySelector('button') : $('welcome-start');
     } else {
-      title.textContent = W.title;
-      paragraphs($('welcome-text'), W.text);
-      picture(W.image);
+      $('back-choice').hidden = view !== 'back';
+      $('back-file').hidden = view !== 'file';
+      $('back-chosen').hidden = view !== 'chosen';
+      // The work this browser holds can be carried on with too (it is saved here as the broker goes).
+      $('back-browser').hidden = !ownWork();
+      if (view === 'file') { $('file-problem').hidden = true; focus = $('file-choose'); }
+      else if (view === 'chosen' && chosen) {
+        $('chosen-name').textContent = chosen.name;
+        $('chosen-saved').textContent = chosen.saved;
+        focus = $('chosen-open');
+      } else focus = $('back-options').querySelector('button');
     }
-    $('welcome-image').hidden = last;
-    $('welcome-choice').hidden = !last;
-    const dots = $('welcome-dots').children;
-    for (let i = 0; i < dots.length; i++) {
-      dots[i].classList.toggle('on', i === screen);
-      if (i === screen) dots[i].setAttribute('aria-current', 'step'); else dots[i].removeAttribute('aria-current');
-    }
-    $('welcome-dots').hidden = !steps.length;
-    $('welcome-prev').hidden = screen === 0;
-    // Skip intro shows from the welcome on, until the screen before the choice, where Next does the same.
-    $('welcome-skip').hidden = screen >= steps.length;
-    $('welcome-start').textContent = last ? W.start : W.next;
+    setTimeout(function () { if (focus && !$('welcome').hidden && $('beta-notice').hidden && $('dialog').hidden) focus.focus(); }, 60);
   }
-  function leaveWelcome() {
-    S.setMode(picked);
-    syncWelcome();
+
+  // When a file was saved, read from its name (brokers-board-2026-12-14-1530.json); if the name has been
+  // changed, the day the file was last changed.
+  function savedLine(file) {
+    const m = /(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/.exec(file.name);
+    const d = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : new Date(file.lastModified || Date.now());
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const two = function (x) { return ('0' + x).slice(-2); };
+    return fill(N.fileSaved, { date: d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear(), time: two(d.getHours()) + ':' + two(d.getMinutes()) });
+  }
+  // A file chosen on the pages for coming back: it is read and checked at once, and shown by its name. It
+  // takes the place of the board only when Open is pressed.
+  function startFile(file) {
+    const problem = function (text) { $('file-problem').textContent = text; $('file-problem').hidden = false; if (start !== 'file') showStart('file'); $('file-problem').hidden = false; };
+    const reader = new FileReader();
+    reader.onerror = function () { problem('That file could not be read.'); };
+    reader.onload = function () {
+      let obj;
+      try { obj = JSON.parse(reader.result); }
+      catch (e) { problem('That file could not be read as a board file.'); return; }
+      const wrong = S.validate(S.upgrade(obj));
+      if (wrong) { problem(wrong); return; }
+      chosen = { name: file.name, obj: obj, saved: savedLine(file) };
+      showStart('chosen');
+    };
+    reader.readAsText(file);
+  }
+
+  // The blue shapes of the background drift slowly while a start window is open. When the tool opens they
+  // stop where they are and glide back to their places.
+  function settleBackdrop() {
+    const blobs = [].slice.call($('backdrop').querySelectorAll('i'));
+    blobs.forEach(function (b) { b.style.transform = window.getComputedStyle(b).transform; });
+    document.body.classList.remove('breathing');
+    void $('backdrop').offsetWidth;
+    blobs.forEach(function (b) { b.style.transition = 'transform 1.6s cubic-bezier(.45,0,.2,1)'; b.style.transform = 'none'; });
+    setTimeout(function () { blobs.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; }); }, 1800);
+  }
+
+  // Leaves the start windows for the tool. `apply` first makes the board what it should be (a new one, the
+  // one from a file). The window fades out, then the tabs and the sheet slide up from the bottom, and File
+  // and Help down from the top; the tool opens in Reflect, at its first question.
+  function leaveStart(apply) {
+    if (leaving) return;
+    leaving = true;
+    BT.intro.stop();
+    if (apply) apply();
+    E.close();
+    V.select(null);
+    V.forgetViews();
+    fitted = {};
+    P.forget();
     goStep(C.REFLECT.id);
+    P.goTo(0);
+    const win = $('welcome-page').hidden ? $('welcome-back') : $('welcome-page');
+    win.classList.add('gone');
+    settleBackdrop();
+    setTimeout(function () {
+      $('welcome').hidden = true;
+      win.classList.remove('gone');
+      start = '';
+      leaving = false;
+      chosen = null;
+      document.body.classList.add('arriving');
+      document.body.classList.remove('starting');
+      past = true;
+      rememberStep();
+      setInert(false);
+      setTimeout(function () { document.body.classList.remove('arriving'); }, 1000);
+      const answer = $('page').querySelector('textarea');
+      if (answer) answer.focus({ preventScroll: true });
+    }, reducedMotion() ? 300 : 900);
   }
-  // One of the boxes of a choice: its name, one line under it, and a radio circle at its end.
-  function optionBox(o) {
+  // While a start window shows, the tool is set aside: it cannot be clicked or reached by Tab.
+  function setInert(on) {
+    ['view-switch', 'stage'].forEach(function (id) { $(id).inert = on; });
+    document.querySelector('#toolbar .menus').inert = on;
+  }
+
+  // One of the boxes of a choice: its name and one line under it. At its end a radio circle, or with
+  // `arrow` an arrow: a box with an arrow acts at once.
+  function optionBox(o, arrow) {
     const b = button(''), words = make('span');
     words.appendChild(make('b', '', o.name));
     if (o.text) words.appendChild(make('small', '', o.text));
     b.appendChild(words);
-    b.appendChild(make('i'));
+    // The arrow is drawn, in a circle (Tuike, 2026-12-17); a box can name another sign in `icon`.
+    const mark = make('i');
+    mark.setAttribute('aria-hidden', 'true');
+    if (arrow) mark.appendChild(BT.icon(o.icon || 'next', 18, o.icon === 'star' ? 2.2 : o.icon ? 2.4 : 2.6));
+    b.appendChild(mark);
     return b;
   }
+  // On to the choice between one's own aim and a shared one, from the intro or from Start anew. While the
+  // choice is parked (C.AIM_CHOICE is false), the intro ends on a screen that says the tool is about to
+  // start, and Start anew opens the tool at once, with an empty board.
+  function toAim(from) {
+    if (!C.AIM_CHOICE && from === 'back') { leaveStart(function () { S.newBoard(); }); return; }
+    aimFrom = from;
+    if (from === 'back') pick('');
+    showStart('aim');
+  }
   function buildWelcome() {
-    const W = C.WELCOME;
-    if (!W) return;
+    const W = C.WELCOME, B = C.WELCOME_BACK, steps = W.steps || [];
+    // The front page's two choices.
+    N.front.forEach(function (o) {
+      const b = optionBox(o, true);
+      b.setAttribute('data-front', o.id);
+      b.addEventListener('click', function () { if (o.id === 'first') showStart('intro', 1); else showStart('back'); });
+      $('front-options').appendChild(b);
+    });
+    // The choice of aim.
     $('welcome-question').textContent = W.question || '';
     $('welcome-question').hidden = !W.question;
     W.options.forEach(function (o) {
@@ -346,60 +483,93 @@ BT.ui = (function () {
       b.addEventListener('click', function () { pick(o.id); });
       $('welcome-options').appendChild(b);
     });
-    // One dot for each screen; a click on a dot goes to its screen.
-    for (let i = 0; i <= (W.steps || []).length + 1; i++) {
+    $('welcome-options').setAttribute('role', 'radiogroup');
+    $('welcome-options').setAttribute('aria-labelledby', 'welcome-question');
+    $('welcome-later').textContent = W.later || '';
+    // One dot for each step's screen and one for the choice; a click on a dot goes to its screen.
+    // (While the choice is parked, C.AIM_CHOICE, the last screen is the one that says the tool is about to start.)
+    for (let i = 0; i <= steps.length; i++) {
       const d = button('');
       d.setAttribute('aria-label', String(i + 1));
-      d.addEventListener('click', function () { showScreen(i); });
+      d.addEventListener('click', function () { if (i < steps.length) showStart('intro', i + 1); else toAim('intro'); });
       $('welcome-dots').appendChild(d);
     }
     $('welcome-prev').textContent = W.back || '';
     $('welcome-skip').textContent = W.skip || '';
-    $('welcome-prev').addEventListener('click', function () { showScreen(screen - 1); });
-    $('welcome-skip').addEventListener('click', function () { showScreen((W.steps || []).length + 1); });
-    $('welcome-later').textContent = W.later || '';
-    $('welcome-options').setAttribute('role', 'radiogroup');
-    $('welcome-options').setAttribute('aria-labelledby', 'welcome-question');
-    // Start can always be pressed; with nothing chosen it says so under the boxes and stays on the screen.
+    $('welcome-prev').addEventListener('click', function () {
+      if (start === 'aim') { if (aimFrom === 'back') showStart('back'); else showStart('intro', steps.length); }
+      else if (screen > 1) showStart('intro', screen - 1);
+      else showStart('front');
+    });
+    $('welcome-skip').addEventListener('click', function () { toAim('intro'); });
     $('welcome-start').addEventListener('click', function () {
-      if (screen === (W.steps || []).length + 1 && !picked) {
+      // Next, until the choice of aim, where the same button starts the tool.
+      if (start === 'intro') {
+        if (screen < steps.length) showStart('intro', screen + 1); else toAim('intro');
+        return;
+      }
+      if (!C.AIM_CHOICE) { leaveStart(null); return; }
+      // Start can always be pressed; with nothing chosen it says so under the boxes and stays on the screen.
+      if (!picked) {
         $('welcome-later').textContent = W.choose || '';
         $('welcome-later').classList.add('missing');
         return;
       }
-      // Next, until the last screen, where the same button starts the tool.
-      if (screen < (W.steps || []).length + 1) showScreen(screen + 1);
-      else leaveWelcome();
+      const anew = aimFrom === 'back';
+      leaveStart(function () { if (anew) S.newBoard(); S.setMode(picked); });
     });
-    const B = C.WELCOME_BACK;
-    if (B) {
-      $('back-title').textContent = B.title;
-      $('back-question').textContent = B.question;
-      B.options.forEach(function (o) {
-        const b = optionBox(o);
-        b.setAttribute('data-back', o.id);
-        b.setAttribute('aria-pressed', 'false');
-        b.addEventListener('click', function () {
-          const all = $('back-options').querySelectorAll('button');
-          for (let i = 0; i < all.length; i++) all[i].setAttribute('aria-pressed', String(all[i] === b));
-          $('back-continue').hidden = o.id !== 'continue';
-          $('back-new').hidden = o.id !== 'new';
-        });
-        $('back-options').appendChild(b);
+
+    // Coming back: each of the two boxes acts at once.
+    const backText = function (b) { b.textContent = ' ' + (W.back || 'Back'); b.insertBefore(BT.icon('back'), b.firstChild); };
+    $('back-title').textContent = B.title;
+    $('back-question').textContent = B.question;
+    B.options.forEach(function (o) {
+      const b = optionBox(o, true);
+      b.setAttribute('data-back', o.id);
+      b.addEventListener('click', function () {
+        if (o.id === 'continue') { showStart('file'); return; }
+        // Start anew leads to the choice of aim, and only then to an empty board. If this browser holds
+        // work, it first says that the work will be cleared, and offers to save it as a file.
+        const go = function () { toAim('back'); };
+        if (S.ownBoardEmpty()) go(); else api.confirm(B.warning, B.start, go, true, true);
       });
-      $('back-browser').textContent = B.browser;
-      $('back-file').textContent = B.file;
-      $('back-warning').textContent = B.warning;
-      $('back-save').textContent = B.save;
-      $('back-start').textContent = B.start;
-      $('back-browser').addEventListener('click', function () { back = false; syncWelcome(); });
-      // The page stays until a file has in fact been opened (api.boardReplaced takes it away).
-      $('back-file').addEventListener('click', function () { $('file-input').click(); });
-      $('back-save').addEventListener('click', function () { BT.io.saveFile(); });
-      $('back-start').addEventListener('click', function () { S.newBoard(); api.boardReplaced(); });
-      back = !S.inDemo() && !BT.startExample && !asked && (!!S.getMode() || !S.ownBoardEmpty());
-    }
-    // While it shows, the keys do not reach the tool behind it.
+      $('back-options').appendChild(b);
+    });
+    backText($('back-to-front'));
+    $('back-to-front').addEventListener('click', function () { showStart('front'); });
+    // The file to continue from.
+    $('file-title').textContent = $('chosen-title').textContent = B.file;
+    $('file-hint').textContent = N.fileHint;
+    $('file-drop-text').textContent = N.fileDrop;
+    $('file-choose').textContent = N.fileChoose;
+    $('back-browser').textContent = B.browser;
+    backText($('file-back')); backText($('chosen-back'));
+    $('chosen-other').textContent = N.fileOther;
+    $('chosen-open').textContent = N.fileOpen;
+    $('file-choose').addEventListener('click', function () { $('file-input').click(); });
+    $('chosen-other').addEventListener('click', function () { $('file-input').click(); });
+    $('file-back').addEventListener('click', function () { showStart('back'); });
+    $('chosen-back').addEventListener('click', function () { showStart('file'); });
+    $('back-browser').addEventListener('click', function () { leaveStart(null); });
+    const drop = $('file-drop');
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+    drop.addEventListener('drop', function (e) {
+      e.preventDefault();
+      drop.classList.remove('over');
+      const file = e.dataTransfer && e.dataTransfer.files[0];
+      if (file) startFile(file);
+    });
+    $('chosen-open').addEventListener('click', function () {
+      if (!chosen) return;
+      const file = chosen;
+      const go = function () { leaveStart(function () { S.loadBoard(file.obj); }); };
+      // The file takes the place of the work in this browser, so that is asked first if there is any.
+      if (S.ownBoardEmpty()) go(); else api.confirm('Replace the current board with the one in "' + file.name + '"?', 'Open board', go, true);
+    });
+    window.addEventListener('resize', fitScene);
+
+    // While a start window shows, the keys do not reach the tool behind it.
     document.addEventListener('keydown', function (e) {
       if ($('welcome').hidden || !$('beta-notice').hidden || !$('dialog').hidden) return;
       // The arrow keys move the choice between the two boxes, as in any group of radio buttons.
@@ -414,6 +584,34 @@ BT.ui = (function () {
       if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Tab') e.stopImmediatePropagation();
     }, true);
   }
+  // Opens the tool on the front page. Not while an example is showing, nor with ?step= in the address
+  // (which opens one step directly, for looking at it while working on it).
+  // Nor on a refresh (Iida, 2026-12-18): for as long as the browser tab stays open, the tool remembers that
+  // the front page has been passed and which step was showing, and a refresh comes back to that step. A new
+  // visit or a new tab starts on the front page.
+  const STEP_KEY = 'brokers-tool-step-v7';
+  let past = false;      // the front page has been passed in this tab
+  function recallStep() {
+    try { return window.sessionStorage.getItem(STEP_KEY) || ''; } catch (e) { return ''; }
+  }
+  function rememberStep() {
+    if (!past) return;
+    try { window.sessionStorage.setItem(STEP_KEY, step); } catch (e) { /* the browser keeps nothing: the front page shows again */ }
+  }
+  function openStart() {
+    const known = function (id) { return id === 'save' || stepDefs().some(function (d) { return d.id === id; }); };
+    const asked = /[?&]step=/.test(window.location.search), was = recallStep();
+    const skip = S.inDemo() || !!BT.startExample || asked || known(was);
+    if (skip) {
+      past = true;
+      if (!asked && !BT.startExample && known(was)) goStep(was);
+      rememberStep();
+    }
+    document.body.classList.toggle('starting', !skip);
+    document.body.classList.toggle('breathing', !skip);
+    setInert(!skip);
+    if (!skip) showStart('front');
+  }
 
   // ---- what shows in each step ----
 
@@ -425,7 +623,8 @@ BT.ui = (function () {
     return null;
   }
   function syncNext() {
-    const to = nextStep();
+    // (Beside a chart of Analyze the panel has its own way on, and Next waits on the page of analyses.)
+    const to = charting() ? null : nextStep();
     $('next-step').hidden = !to;
     if (!to) return;
     $('next-step-text').textContent = fill(N.next, { step: labelParts(to).name });
@@ -448,23 +647,33 @@ BT.ui = (function () {
     ['reflect', 'carry', 'save'].concat(C.VIEWS.map(function (v) { return v.id; })).forEach(function (id) { body.classList.toggle('on-' + id, id === step); });
     body.classList.toggle('on-board', onBoard());
     body.classList.toggle('reflecting', !onBoard());     // (js/tour.js reads this)
-    $('view-question').textContent = onBoard() && def ? def.question || '' : '';
-    $('view-how').textContent = onBoard() && def ? def.how || '' : '';
+    // The step's instruction stands at the top left of the Observe board. (Reflect and Articulate have it
+    // in their left column, Analyze on its page of analyses.)
+    $('view-caption').textContent = onBoard() && def && !def.scale ? def.text || '' : '';
     // + Action belongs to the stage with the action area (hidden for now).
     $('add-action').hidden = !(onBoard() && def && def.columns) && !C.ACTION_BUTTON;
-    $('analysis-side').hidden = $('analysis-head').hidden = !analysing();
-    if (!analysing()) { menuOpen = false; const m = $('analysis-menu'); if (m) m.remove(); }
+    body.classList.toggle('lenses', analysing() && lensOpen);
+    $('lens-page').hidden = !(analysing() && lensOpen);
+    $('analysis-side').hidden = !charting();
     syncAnalysis();
     syncNext();
+    syncEmpty();
   }
+  // The empty Observe board shows a drawing, a heading and a button that adds the first card. All of it
+  // goes away when the first card is added.
+  function syncEmpty() { $('empty-board').hidden = !(step === C.VIEWS[0].id && !S.getBoard().items.length); }
 
   // How much of the sheet the board has to itself in the step that is showing: under the aim and the step's
   // text, beside the column of analyses, above the floating tools.
   function setRoom() {
     if (analysing()) {
-      const head = $('analysis-head'), side = $('analysis-side');
-      V.setRoom(head.offsetTop + head.offsetHeight + 14, side.offsetWidth, 0, 84);
-    } else V.setRoom(112, 0, 0, 84);
+      // The chart has the sheet under the aim, as far as the white panel on the right.
+      const side = $('analysis-side');
+      V.setRoom(84, 0, side.hidden ? 0 : side.offsetWidth + 30, 84);
+    } else {
+      const cap = $('view-caption');
+      V.setRoom(Math.max(112, cap.offsetTop + cap.offsetHeight + 14), 0, 0, 84);
+    }
   }
 
   function goStep(id) {
@@ -474,13 +683,17 @@ BT.ui = (function () {
     closeMenus();
     if (id === C.REFLECT.id || id === C.CARRY.id || id === 'save') {
       step = id;
+      rememberStep();
       syncStage();
       P.show(id);
       return;
     }
     if (!C.VIEWS.some(function (v) { return v.id === id; })) return;
     const first = !fitted[id];
+    // Analyze opens on its page of analyses each time it is come to from another step.
+    if (step !== id) lensOpen = true;
     step = id;
+    rememberStep();
     P.hide();
     V.setMode(id);     // brings back the pan and zoom the stage was left with
     syncStage();       // draws the step's column and heading, so that the room they leave can be measured
@@ -491,30 +704,35 @@ BT.ui = (function () {
   // The stages the board has been fitted into the window for (each keeps its own pan and zoom afterwards).
   let fitted = {};
 
-  // ---- Analyze: the analyses in a column on the left, the chosen one's question over the chart ----
+  // ---- Analyze: a page of analyses to choose from, then the chart with a white panel on its right ----
 
-  let menuOpen = false;
-  let drawnFor = '';     // what the column was last drawn for (see signature)
-  // What decides how the column is built: the analyses and which is showing, whether each is ready-made,
+  // (Tuike, 17 December 2026.) The step opens on the page of analyses, which also holds the step's
+  // instruction. Choosing one opens its chart, with the panel beside it: the way back to all analyses, the
+  // analysis's question and what it is good for, the takeaway, and the way on to the next analysis.
+  let lensOpen = true;     // whether the page of analyses is showing, and not a chart
+  let lastLens = '';       // the analysis last opened from the page, outlined there
+  let drawnFor = '';       // what the panel was last drawn for (see signature)
+  function charting() { return analysing() && !lensOpen; }
+  // What decides how the panel is built: the analyses and which is showing, whether each is ready-made,
   // and which lenses the broker's own one has. While this stays the same, only the texts are brought up to
   // date, so that a field being typed in keeps the cursor.
   function signature() {
     const L = S.getLenses();
-    return JSON.stringify([S.currentAnalysis(), S.getAnalyses().map(function (a) { return [a.id, a.preset]; }), L.v && L.v.name, L.h && L.h.name, menuOpen, S.getMode()]);
+    return JSON.stringify([S.currentAnalysis(), S.getAnalyses().map(function (a) { return [a.id, a.preset]; }), L.v && L.v.name, L.h && L.h.name, S.getMode()]);
   }
   function syncAnalysis() {
     if (!analysing()) { drawnFor = ''; return; }
-    // Drawn again when it has changed. When another analysis is chosen, its heading may be taller or
-    // shorter, so the board is fitted again into the room under it.
+    if (lensOpen) { drawnFor = ''; $('analysis-side').textContent = ''; drawLensPage(); return; }
+    // Drawn again when it has changed; the board is then fitted again into its room.
     if (signature() !== drawnFor) { const refit = drawnFor !== ''; drawAnalysis(); setRoom(); if (refit) V.home(); return; }
-    // The same column: names (an own analysis goes by its scales until it has a name), and what is not being typed in.
+    // The same panel: names (an own analysis goes by its scales until it has a name), and what is not being typed in.
     const names = S.analysisNames(), side = $('analysis-side');
-    const rows = side.querySelectorAll('.lr .name');
-    for (let i = 0; i < rows.length; i++) rows[i].textContent = names[rows[i].getAttribute('data-analysis')] || '';
+    const options = side.querySelectorAll('.ap-pick option');
+    for (let i = 0; i < options.length; i++) options[i].textContent = names[options[i].value] || '';
     const active = document.activeElement;
     const ta = side.querySelector('[data-takeaway]');
     if (ta && ta !== active && ta.value !== S.getTakeaway()) { ta.value = S.getTakeaway(); ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
-    const name = $('analysis-head').querySelector('input');
+    const name = side.querySelector('[data-analysis-name]');
     if (name && name !== active && name.value !== S.getAnalysisName()) name.value = S.getAnalysisName();
     const L = S.getLenses();
     const ends = side.querySelectorAll('.lens input');
@@ -523,26 +741,98 @@ BT.ui = (function () {
       if (ends[i] !== active && ends[i].value !== v) ends[i].value = v;
     }
   }
+  // Goes to the page of analyses, or from it to the chart of the analysis that is showing.
+  function showLenses(on) {
+    lensOpen = on;
+    E.close();
+    hideDeleteAsk();
+    V.select(null);
+    if (!on) lastLens = S.currentAnalysis();
+    syncStage();
+    if (!on) { setRoom(); V.home(); syncZoom(); }
+  }
 
-  function drawAnalysis() {
-    const side = $('analysis-side'), head = $('analysis-head');
-    const def = C.VIEWS.filter(function (v) { return v.id === step; })[0] || stageDef();
-    const all = S.getAnalyses(), now = S.currentAnalysis(), names = S.analysisNames();
-    const preset = S.currentPreset();
-    drawnFor = signature();
-    side.textContent = '';
-    side.appendChild(make('h1', 'lh', def.question));
-    side.appendChild(make('p', 'ls', def.how));
-    side.appendChild(make('p', 'lt', N.analyses));
-    // One row per analysis; the chosen one is white with a blue edge on its left. A cross at the end of a
-    // row removes that analysis, after asking (the last one cannot be removed, and has none).
+  // How far an analysis has come: a takeaway written, cards placed in it, or neither.
+  function progress(a) {
+    if (a && a.takeaway && a.takeaway.trim()) return { text: '✓ ' + N.takeawayWritten, done: true };
+    if (a && S.getBoard().items.some(function (it) { return it.views && it.views[a.id]; })) return { text: N.started };
+    return { text: N.notStarted };
+  }
+  // A small picture of an analysis's chart: the cross, and each card as a chip in its type's colour, where
+  // it has been placed (a card not placed yet is where the chart first shows it, near its place on the map).
+  function miniChart(a) {
+    const boxEl = make('div', 'lp-mini');
+    boxEl.setAttribute('aria-hidden', 'true');
+    const items = S.getBoard().items.filter(function (it) { return S.category(it.kind) !== 'action' && (S.category(it.kind) !== 'note' || !it.on || (a && it.on === a.id)); });
+    if (!items.length) return boxEl;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    items.forEach(function (it) { x1 = Math.min(x1, it.x - 100); x2 = Math.max(x2, it.x + 100); y1 = Math.min(y1, it.y - 50); y2 = Math.max(y2, it.y + 50); });
+    const W = 1460, H = 820, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    const squeeze = Math.min(1, (W - 80) / (x2 - x1), (H - 80) / (y2 - y1));
+    const part = function (v) { return (Math.max(0.05, Math.min(0.95, 0.5 + v)) * 100) + '%'; };
+    items.forEach(function (it) {
+      const q = a && it.views && it.views[a.id];
+      const x = q ? q.x : cx + (it.x - cx) * squeeze, y = q ? q.y : cy + (it.y - cy) * squeeze;
+      const chip = make('i');
+      chip.style.left = part((x - cx) / W);
+      chip.style.top = part((y - cy) / H);
+      let colour = '#d0d0cb';
+      if (S.category(it.kind) === 'note') colour = 'var(--note)';
+      else {
+        const n = C.LAYERS.map(function (l) { return l.id; }).indexOf(it.layer);
+        if (n >= 0) colour = 'var(--layer-' + (n + 1) + ')';
+        else if (it.layer === C.LAYER_OTHER.id) colour = S.ownColour(it.tint) || colour;
+      }
+      chip.style.borderBottomColor = colour;
+      boxEl.appendChild(chip);
+    });
+    return boxEl;
+  }
+
+  function drawLensPage() {
+    const page = $('lens-page'), def = stageDef();
+    const all = S.getAnalyses(), names = S.analysisNames();
+    const keepScroll = page.scrollTop;
+    page.textContent = '';
+    const wrap = make('div', 'lp');
+    wrap.appendChild(make('p', 'lp-text', def.text));
+    const body = make('div', 'lp-body');
+    body.appendChild(make('p', 'lt', N.analyses));
+    const cards = make('div', 'lp-cards');
+    // One card for each ready-made analysis. The first analysis of its kind on the board is the one the
+    // card opens; if there is none yet, the card adds it.
+    const shown = [];
+    C.PRESETS.forEach(function (p) {
+      if (p.hidden) return;
+      const a = all.filter(function (x) { return x.preset === p.id; })[0];
+      if (a) shown.push(a.id);
+      const b = button('lp-card' + (a && a.id === lastLens ? ' on' : ''));
+      b.setAttribute('data-preset', p.id);
+      b.appendChild(miniChart(a));
+      b.appendChild(make('b', '', p.title));
+      b.appendChild(make('span', '', p.card || p.question));
+      const st = progress(a);
+      b.appendChild(make('small', st.done ? 'done' : '', st.text));
+      b.addEventListener('click', function () {
+        if (a) S.showAnalysis(a.id); else S.addAnalysis(p.id);
+        showLenses(false);
+      });
+      cards.appendChild(b);
+    });
+    // The broker's own analyses, in a dashed box: each by its name, and the way to make a new one.
+    const own = make('div', 'lp-own');
+    own.appendChild(make('b', '', C.PRESET_OPEN.title));
     all.forEach(function (a) {
-      const row = make('div', 'lr' + (a.id === now ? ' on' : ''));
-      const b = button('name', names[a.id]);
+      if (shown.indexOf(a.id) >= 0) return;
+      const row = make('div', 'lp-row' + (a.id === lastLens ? ' on' : ''));
+      const b = button('name');
       b.setAttribute('data-analysis', a.id);
-      b.setAttribute('aria-pressed', String(a.id === now));
-      b.addEventListener('click', function () { menuOpen = false; hideDeleteAsk(); S.showAnalysis(a.id); });
+      b.appendChild(make('strong', '', names[a.id]));
+      const st = progress(a);
+      b.appendChild(make('small', st.done ? 'done' : '', st.text));
+      b.addEventListener('click', function () { S.showAnalysis(a.id); showLenses(false); });
       row.appendChild(b);
+      // A cross removes that analysis, after asking (the last one on the board cannot be removed).
       if (all.length > 1) {
         const x = button('remove', '×');
         x.setAttribute('data-remove', a.id);
@@ -552,41 +842,66 @@ BT.ui = (function () {
         });
         row.appendChild(x);
       }
-      side.appendChild(row);
+      own.appendChild(row);
     });
-    const add = button('', C.ANALYSIS.add);
-    add.id = 'analysis-add';
-    add.setAttribute('aria-expanded', String(menuOpen));
-    add.addEventListener('click', function () { menuOpen = !menuOpen; syncAnalysis(); });
-    side.appendChild(add);
-    // What + New analysis offers: the ready-made analyses, then the broker's own choice of lenses. It opens
-    // under the link, over the column and the chart.
-    const oldMenu = $('analysis-menu');
-    if (oldMenu) oldMenu.remove();
-    if (menuOpen) {
-      const menu = make('div', '');
-      menu.id = 'analysis-menu';
-      C.PRESETS.concat([C.PRESET_OPEN]).forEach(function (p) {
-        if (p.hidden) return;
-        const b = button('');
-        b.setAttribute('data-preset', p.id || '');
-        b.appendChild(make('strong', '', p.title));
-        b.appendChild(make('span', '', p.summary));
-        b.addEventListener('click', function () { menuOpen = false; S.addAnalysis(p.id || null); });
-        menu.appendChild(b);
-      });
-      $('stage').appendChild(menu);
-      const place = function () {
-        const r = add.getBoundingClientRect(), st = $('stage').getBoundingClientRect();
-        menu.style.top = Math.max(8, Math.min(r.bottom - st.top + 4, st.height - menu.offsetHeight - 8)) + 'px';
-      };
-      place();
-      setTimeout(place, 0);
+    const add = button('lp-new', C.ANALYSIS.add);
+    add.id = 'lens-new';
+    add.addEventListener('click', function () { S.addAnalysis(null); showLenses(false); });
+    own.appendChild(add);
+    own.appendChild(make('p', '', C.PRESET_OPEN.card || C.PRESET_OPEN.why));
+    cards.appendChild(own);
+    body.appendChild(cards);
+    wrap.appendChild(body);
+    page.appendChild(wrap);
+    page.scrollTop = keepScroll;
+  }
+
+  function drawAnalysis() {
+    const side = $('analysis-side');
+    const all = S.getAnalyses(), now = S.currentAnalysis(), names = S.analysisNames();
+    const preset = S.currentPreset();
+    drawnFor = signature();
+    side.textContent = '';
+    const back = button('ap-all', ' ' + N.allAnalyses);
+    back.insertBefore(BT.icon('back'), back.firstChild);
+    back.addEventListener('click', function () { showLenses(true); });
+    side.appendChild(back);
+    // The analysis that is showing, in a list from which another can be chosen.
+    const pickBox = make('select', 'ap-pick');
+    pickBox.setAttribute('aria-label', N.analyses);
+    all.forEach(function (a) { const o = make('option', '', names[a.id]); o.value = a.id; pickBox.appendChild(o); });
+    pickBox.value = now;
+    pickBox.addEventListener('change', function () { hideDeleteAsk(); lastLens = pickBox.value; S.showAnalysis(pickBox.value); });
+    side.appendChild(pickBox);
+    const at = all.map(function (a) { return a.id; }).indexOf(now);
+    const count = make('p', 'ap-count', fill(N.analysisCount, { n: at + 1, total: all.length }) + ' · ');
+    const more = button('', C.ANALYSIS.add);
+    more.id = 'analysis-more';
+    more.addEventListener('click', function () { showLenses(true); });
+    count.appendChild(more);
+    side.appendChild(count);
+
+    // The analysis's question, large, and under it what the analysis is good for. The broker's own
+    // analysis has, in place of a question, a line where they can give it a name.
+    const P0 = preset || C.PRESET_OPEN;
+    if (preset) side.appendChild(make('h2', 'ap-q', preset.question));
+    else {
+      const nameInput = make('input', 'ap-name');
+      nameInput.type = 'text';
+      nameInput.placeholder = C.PRESET_OPEN.name;
+      nameInput.setAttribute('aria-label', C.PRESET_OPEN.name);
+      nameInput.setAttribute('data-analysis-name', '1');
+      nameInput.value = S.getAnalysisName();
+      let naming = false;
+      nameInput.addEventListener('focus', function () { naming = S.begin(); });
+      nameInput.addEventListener('blur', function () { if (naming) S.commit(); naming = false; });
+      nameInput.addEventListener('input', function () { S.setAnalysisName(nameInput.value); });
+      side.appendChild(nameInput);
     }
+    if (P0.why) side.appendChild(make('p', 'ap-why', P0.why));
     // The broker's own lenses are chosen here: per scale ('v' up and down, 'h' from left to right) the
     // choice and the words at its two ends, which can be changed. A ready-made analysis has none.
     if (!preset) {
-      side.appendChild(make('div', 'lsep'));
       const L = S.getLenses();
       ['v', 'h'].forEach(function (axis) {
         const row = make('div', 'lens');
@@ -635,8 +950,8 @@ BT.ui = (function () {
       });
     }
     if (C.LAYER_FILTER) {
-      const pickBox = make('div', '');
-      pickBox.id = 'analysis-layers';
+      const layerBox = make('div', '');
+      layerBox.id = 'analysis-layers';
       const inNow = S.getLayers();
       C.LAYERS.forEach(function (l, i) {
         const b = button('', l.name);
@@ -649,17 +964,16 @@ BT.ui = (function () {
           S.setLayers(on);
           drawAnalysis();
         });
-        pickBox.appendChild(b);
+        layerBox.appendChild(b);
       });
       side.appendChild(make('div', 'lsep'));
       side.appendChild(make('p', 'lt', C.ANALYSIS.layers));
-      side.appendChild(pickBox);
+      side.appendChild(layerBox);
     }
     // The takeaway, in the broker's own words, on a blue line that grows with the writing.
     side.appendChild(make('div', 'lsep'));
     const label = make('label', 'apt', C.ANALYSIS.takeaway);
     label.setAttribute('for', 'analysis-takeaway');
-    label.style.display = 'block';
     side.appendChild(label);
     const ta = make('textarea', 'apa');
     ta.id = 'analysis-takeaway';
@@ -674,26 +988,13 @@ BT.ui = (function () {
     ta.addEventListener('input', function () { S.setTakeaway(ta.value); grow(); });
     side.appendChild(ta);
     setTimeout(grow, 0);
-
-    // Over the chart: the analysis's question, large, and under it what the analysis is good for. The
-    // broker's own analysis has, in place of a question, a line where they can give it a name.
-    head.textContent = '';
-    const P0 = preset || C.PRESET_OPEN;
-    if (preset) head.appendChild(make('b', '', preset.question));
-    else {
-      const nameInput = make('input');
-      nameInput.type = 'text';
-      nameInput.placeholder = C.PRESET_OPEN.name;
-      nameInput.setAttribute('aria-label', C.PRESET_OPEN.name);
-      nameInput.setAttribute('data-analysis-name', '1');
-      nameInput.value = S.getAnalysisName();
-      let naming = false;
-      nameInput.addEventListener('focus', function () { naming = S.begin(); });
-      nameInput.addEventListener('blur', function () { if (naming) S.commit(); naming = false; });
-      nameInput.addEventListener('input', function () { S.setAnalysisName(nameInput.value); });
-      head.appendChild(nameInput);
-    }
-    if (P0.why) head.appendChild(make('span', '', P0.why));
+    // Back to the page of analyses, where another can be chosen, or the step left (Iida, 2026-12-18: the
+    // words say that more analyses are a choice; before, the button led on to the next one on the board).
+    const next = button('btn solid ap-next', N.nextAnalysis + ' ');
+    next.appendChild(BT.icon('next'));
+    next.addEventListener('click', function () { showLenses(true); });
+    side.appendChild(next);
+    side.scrollTop = 0;
   }
   let focusEnd = '';
 
@@ -720,7 +1021,7 @@ BT.ui = (function () {
       if (b) goStep(b.getAttribute('data-view'));
     });
     $('next-step').addEventListener('click', function () { const to = nextStep(); if (to) goStep(to.id); });
-    S.subscribe(function () { syncNext(); syncAnalysis(); });
+    S.subscribe(function () { syncNext(); syncAnalysis(); syncEmpty(); });
   }
 
   // ---- the board's tools ----
@@ -753,6 +1054,9 @@ BT.ui = (function () {
     label('undo', N.undo); label('redo', N.redo);
     label('zoom-out', N.zoomOut); label('zoom-in', N.zoomIn); label('zoom-fit', N.zoomFit);
     $('add-note').textContent = N.addNote;
+    $('empty-title').textContent = N.emptyTitle;
+    $('empty-add').textContent = N.emptyAdd;
+    $('empty-add').addEventListener('click', addObservation);
     $('add-factor').textContent = N.addObservation;
     $('undo').addEventListener('click', function () { E.close(); hideDeleteAsk(); S.undo(); });
     $('redo').addEventListener('click', function () { E.close(); hideDeleteAsk(); S.redo(); });
@@ -835,8 +1139,6 @@ BT.ui = (function () {
     fitted = {};
     P.forget();
     goStep(S.getMode() || !S.ownBoardEmpty() ? step : C.REFLECT.id);
-    back = false;
-    syncWelcome();
   };
 
   function wireToolbar() {
@@ -870,8 +1172,6 @@ BT.ui = (function () {
     // A press anywhere else closes the menus and the Instructions, and so does Escape.
     document.addEventListener('pointerdown', function (e) {
       if (!e.target.closest('.menu-wrap')) closeMenus();
-      // The menu of analyses closes too, unless the press is in it or on the link that opens it.
-      if (menuOpen && !e.target.closest('#analysis-menu') && !e.target.closest('#analysis-add')) { menuOpen = false; syncAnalysis(); }
       if (!e.target.closest('#instructions-panel') && !e.target.closest('#help-menu')) showInstructions(false);
     }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); showInstructions(false); } }, true);
@@ -943,7 +1243,8 @@ BT.ui = (function () {
     $('file-input').addEventListener('change', function () {
       const file = $('file-input').files[0];
       $('file-input').value = '';
-      if (file) BT.io.openFile(file);
+      // On the pages for coming back the file is first shown by its name; in the tool it is opened after asking.
+      if (file && start) startFile(file); else if (file) BT.io.openFile(file);
     });
     $('notice-close').addEventListener('click', function () { api.notice(''); });
     $('dialog-cancel').addEventListener('click', function () { closeDialog(false); });
@@ -985,7 +1286,7 @@ BT.ui = (function () {
       e.preventDefault();
       E.close();
       if (e.shiftKey) S.redo(); else S.undo();
-    } else if (!onBoard()) {
+    } else if (!onBoard() || (analysing() && lensOpen)) {
       return;
     } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
       // Copies the selected card, unless words on the page are selected: then the key copies those as usual.
@@ -1049,13 +1350,8 @@ BT.ui = (function () {
     // A double-click on empty board adds an observation there. In an analysis the new observation also
     // gets a free spot on the map.
     V.handlers.onBackgroundDoubleClick = function (p) {
-      soon(function () {
-        if (V.getMode() === 'map') { E.openNew('factor', p.x, p.y); return; }
-        const spot = S.freeFactorSpot();
-        if (V.inActionArea(p)) return;
-        const id = E.openNew('factor', spot.x, spot.y);
-        S.setPlace(id, S.currentAnalysis(), p);
-      });
+      // (Only on the Observe board: Analyze has no way to add an observation since 2026-12-17.)
+      soon(function () { if (V.getMode() === 'map') E.openNew('factor', p.x, p.y); });
     };
     V.handlers.onViewChange = function () { E.reposition(); syncConnectionMenu(); syncZoom(); if (askingFor) hideDeleteAsk(); };
     V.handlers.onSelectionChange = function () { syncConnectionMenu(); };
@@ -1070,11 +1366,10 @@ BT.ui = (function () {
     S.subscribe(syncConnectionMenu);
     document.addEventListener('keydown', onKeyDown);
     // In Analyze the area fills the room it has, so it follows the window. The map stays as it is.
-    window.addEventListener('resize', function () { if (analysing()) { setRoom(); V.home(); } });
+    window.addEventListener('resize', function () { if (charting()) { setRoom(); V.home(); } });
 
-    // A board with no aim yet starts at the first step; one with an aim, at the map.
-    const hasAim = !!(S.getBoard().aspiration[C.ASPIRATION_QUESTIONS[0].id] || '').trim();
-    goStep(hasAim ? C.VIEWS[0].id : C.REFLECT.id);
+    // The tool opens in the first step (after the front page: see openStart).
+    goStep(C.REFLECT.id);
     if (BT.startExample || S.demoWasOn()) setDemo(true);     // the example stays on over a reload
     BT.tour.init({ example: !!BT.startExample });
     // An example asked for in the address opens in its own stage.
@@ -1084,7 +1379,7 @@ BT.ui = (function () {
     if (want && (want[1] === 'save' || stepDefs().some(function (d) { return d.id === want[1]; }))) goStep(want[1]);
 
     buildWelcome();
-    syncWelcome();
+    openStart();
 
     if (!S.storageAvailable()) {
       api.notice('This browser is not saving the board. It will be lost if the page is refreshed or closed. Use Save to keep it.');

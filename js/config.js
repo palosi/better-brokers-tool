@@ -21,6 +21,11 @@ BT.config = {
   // (docs/placeholders.md). {n}, {total} and {step} are filled in by the tool.
   NEW_LOOK: {
     file: 'File', help: 'Help',
+    // The open card: the cards on each side of it, and the eye. The two side labels are Iida's (2026-12-18),
+    // in the words of the card's two buttons; the rest are Tuike's stand-ins (2026-12-16).
+    sideFrom: 'What shapes this observation', sideTo: 'What this observation shapes',
+    sideFromNone: 'Nothing leads here yet', sideToNone: 'Nothing yet',
+    holdMap: 'Hold to see the map',
     openFile: 'Open file', clearBoard: 'Clear board', instructions: 'Instructions',
     save: 'Save',
     next: 'Next: {step}',
@@ -34,6 +39,19 @@ BT.config = {
     deleteQuestion: 'Delete this card and its connections?', keep: 'Keep',
     analyses: 'Analyses',
     pictureToCome: 'Picture to come',
+    // The empty Observe board (Tuike, 16 December): a heading and a button under the drawing.
+    emptyTitle: 'Start with what you notice', emptyAdd: '+ Add your first observation',
+    // The front page and the pages for coming back (Tuike, 17 December).
+    front: [
+      { id: 'first', name: 'It’s my first time here', text: 'A short introduction to the four steps' },
+      { id: 'back', name: 'I’m coming back', text: 'Open the file you saved, or start a new one' }
+    ],
+    fileHint: 'Choose the file you saved from the Brokers tool. Its name starts with brokers-board.',
+    fileDrop: 'Drop the file here, or', fileChoose: 'Choose a file', fileOther: 'Choose another',
+    fileSaved: 'Saved {date} at {time}', fileOpen: 'Open',
+    // Analyze (Tuike, 17 December): the page of analyses, and the white panel beside the chart.
+    allAnalyses: 'All analyses', nextAnalysis: 'Try another analysis', analysisCount: '{n} of {total} analyses',
+    notStarted: 'Not started', started: 'Started', takeawayWritten: 'Takeaway written',
     undo: 'Undo', redo: 'Redo', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Fit the board to the window',
     addNote: '+ Note', addObservation: '+ Observation', editCard: 'Open this card'
   },
@@ -73,7 +91,7 @@ BT.config = {
   // The number follows the numbered addresses of the earlier versions (v1 to v4): raise it when the
   // version at the main address moves to the next one. The wording is Claude's, after Iida's Finnish text.
   BETA: {
-    version: '7',
+    version: "7",
     notice: {
       label: 'Beta, version',
       title: 'This tool is still in beta',
@@ -322,7 +340,12 @@ BT.config = {
   //         rows: ['On the surface', 'Reasons behind it', 'Reasons behind those'] }
   // The first step, before the board: the questions about the aim, on a page of their own in the middle of
   // the window. It is not one of VIEWS because it shows no board. `question` is the step's opening sentence, shown in the top left corner like the other steps'.
-  REFLECT: { id: 'reflect', label: '1  Reflect', question: 'Take a moment to reflect on the future you want to steer towards, and why it matters to you.',
+  // `text`: the step's instruction (Iida, agreed 2026-12-17, docs/instruction-copy.md): one paragraph for
+  // each step, the same for an own and a shared aim. It is shown in place of `question` and `how`, which
+  // stay here for the tour and for reading back.
+  REFLECT: { id: 'reflect', label: '1  Reflect',
+    text: 'Write your aim in one sentence. A rough version is enough: you can rewrite it at any time. The questions under it are there to give you more clarity on the aim. Answer them in any order, or leave them: only the aim is needed. When you have an aim, go on to step 2, Observe.',
+    question: 'Take a moment to reflect on the future you want to steer towards, and why it matters to you.',
     how: 'Answer as many of the questions as you like. Only your aim is needed: it stays in view through the rest of the work.' },
   // The last step, after the board: a page like Reflect's, where the broker comes back to the aim, sees the
   // takeaways they wrote in their analyses, and puts what they now see into words (Iida, 2026-11-29; from the
@@ -331,10 +354,15 @@ BT.config = {
   // Called "Carry on" at first (Iida: taking the reflections into one's work). She asked for a better name;
   // "Put into words" was too long, "Articulate" is the same in one word (a trial). The id stays `carry`.
   CARRY: { id: 'carry', label: '4  Articulate',
+    text: 'Read your aim again and rewrite it if it has changed. Answer the questions in words you can share with others or come back to yourself. Then save: a PDF to read or share, or an editable file to continue later.',
     question: 'Finally, put what you have seen into words you can carry into your work.',
     how: 'Rewrite your aim if it has changed on the way.',
     questions: [
       { id: 'seen', text: 'What do you see now that you did not see before?' },
+      // Since 2026-12-18 (Iida asked for a question about values here; the wording is Claude's): Reflect asks
+      // which values guide the work, and this asks where they stand among the people the broker works
+      // between: which are common ground and which are not. The direction is Iida's (2026-12-18).
+      { id: 'values', text: 'Which values do you expect everyone to share, and which do you expect to be contested?' },
       // Until late on 2026-11-29: 'How would you say it to someone who does not see it yet?', which Iida found hard to answer.
       { id: 'say', text: 'Who needs to hear this, and what would you tell them?' }
     ],
@@ -355,6 +383,7 @@ BT.config = {
     reflect: 'Reflect' },
   VIEWS: [
     { id: 'map', label: '2  Observe',
+      text: 'Press + Observation and write down one thing you notice around your aim, anything from a single event to a wider trend. Add a new card for each. When one thing shapes another, connect them: drag from the black arrow on a card’s edge to the other card. Go on to step 3, Analyze, when the main things are on the board. You can add more at any time.',
       question: 'Now look at where you are steering from.',
       // Until 2026-12-11 this named the three layers ("on every level: the day to day, rules and routines,
       // beliefs and the bigger picture. Then look for what connects one level to another."). Taken out with
@@ -370,6 +399,7 @@ BT.config = {
     // The corner holds the step's own sentence and guidance, as in the other steps, and under them the row
     // of analyses. The question of the analysis that is showing is the title of its area on the board.
     { id: 'influence', label: '3  Analyze',
+      text: 'Choose an analysis to put your observations in context: each one helps you see something different in them. Drag each card to where it belongs between the two scales. The cards are the same as in the previous step: moving them here leaves your observation map as it is, and cards you add there appear here too. Do as many analyses as you like, or make your own by choosing what the scales stand for. Write what you conclude from each under “What are your key takeaways” on the right.',
       question: 'Then read your map in the light of your aim.',
       how: 'Choose an analysis, then drag each card to where it belongs. If you notice something new on the way, add it as an observation. Observations are the same in every step and every analysis.',
       scale: { up: 'I can change this', down: 'Out of my hands' } },
@@ -434,7 +464,11 @@ BT.config = {
     // Titles since later on 2026-12-16 (Iida): a short, concrete heading in the form of "Pick your battles"
     // (her choice), and under it a "Where…" line saying what the broker finds out (`question`).
     // This one was "Opportunities and barriers" for an hour.
+    // `card` (2026-12-18): the text on the analysis's card on the page of analyses, in place of its question.
+    // Two short sentences cut from `summary`: what the analysis shows, and when to choose it. Claude's
+    // shortening of Iida's wording; listed in docs/placeholders.md.
     { id: 'barriers', title: 'Pick your battles',
+      card: 'See where your effort will count as you work towards your aim. Use it when there is more to do than you have time for.',
       summary: 'This analysis is good for seeing where your effort will count as you work towards your aim. You sort your observations into opportunities and barriers for the aim, and then by how easy each is to shift. Use it when there is more to do than you have time for, to decide what to act on now, what to keep working on and what to work around.',
       question: 'Where should you put your effort?',
       why: 'This analysis is good for seeing where your effort will count as you work towards your aim. You sort your observations into opportunities and barriers for the aim, and then by how easy each is to shift. Use it when there is more to do than you have time for, to decide what to act on now, what to keep working on and what to work around.',
@@ -465,6 +499,7 @@ BT.config = {
     // third one was 'Common ground and divides': Depth against shared understanding.)
     // Beliefs are left out: the frame is about what people mean and want in a concrete matter.
     { id: 'translate', title: 'Translate or negotiate', layers: ['everyday', 'patterns'],
+      card: 'Distinguish a misunderstanding from a disagreement: the two call for different work. Use it when work between people or groups is stuck and you are not sure why.',
       summary: 'This analysis is good for distinguishing a misunderstanding from a disagreement, because the two call for different work: a misunderstanding needs translating, a disagreement needs negotiating. You sort your observations by whether the people involved understand the matter the same way, and by whether they want the same thing. Use it when work between people or groups is stuck and you are not sure why.',
       question: 'Where do people misunderstand each other, and where do they disagree?',
       why: 'This analysis is good for distinguishing a misunderstanding from a disagreement, because the two call for different work: a misunderstanding needs translating, a disagreement needs negotiating. You sort your observations by whether the people involved understand the matter the same way, and by whether they want the same thing. Use it when work between people or groups is stuck and you are not sure why.',
@@ -495,6 +530,7 @@ BT.config = {
     // the three lines under it are Claude's (docs/placeholders.md); scales and quarters are unchanged.
     // ("Growing and fading" for an hour: Iida, "not a good name". "See what is shifting" is from a list of Claude's; Iida: "not perfect, but it will do", 2026-12-16.)
     { id: 'future', title: 'See what is shifting',
+      card: 'See what is already changing around your aim. Use it to find changes you can join and strengthen, and to notice early what is working against you.',
       summary: 'This analysis is good for seeing what is already changing around your aim. You sort your observations into what is in line with your aim and what you would like to leave behind, and then by whether each is growing or fading. Use it to find changes you can join and strengthen, and to notice early what is working against you.',
       question: 'Where are things already heading?',
       why: 'This analysis is good for seeing what is already changing around your aim. You sort your observations into what is in line with your aim and what you would like to leave behind, and then by whether each is growing or fading. Use it to find changes you can join and strengthen, and to notice early what is working against you.',
@@ -530,9 +566,12 @@ BT.config = {
   // The last choice when adding an analysis: the broker picks the lenses.
   // `name` is what is written faintly where the broker can give their own analysis a name (a tester asked
   // for this, 2026-12-07; the name is shown on its tab and in the PDF). Until it has one it goes by its scales.
-  PRESET_OPEN: { name: 'Name your analysis', title: 'Your own lenses', summary: 'Compare your observations by lenses you choose.',
+  PRESET_OPEN: { name: 'Name your analysis', title: 'Custom analysis', summary: 'Sort your observations by scales you choose yourself.',
     question: 'How do your observations compare?',
-    why: 'Choose one or two lenses to compare your observations by. You can change the words at each end.',
+    // `card`: the text in its box on the page of analyses; `why`: the text in the panel once one is open.
+    // Both Claude's (2026-12-18, at Iida's request), listed in docs/placeholders.md.
+    card: 'Sort your observations by scales you choose yourself. Use it when none of the ready-made analyses asks the question you have.',
+    why: 'Choose what to sort your observations by: one scale, or two for a chart. Pick each from the list or write your own, and say in your own words what each end of a scale stands for.',
     how: 'Choose what to compare by, then drag each card into place.' },
   // The analyses are a row of buttons above the scales: one per analysis (named after its scales), one that
   // adds another and one that removes the one that is showing.
@@ -588,7 +627,13 @@ BT.config = {
   // The ids are the names the answers are saved under; change the text freely but keep the ids.
   // Answers to questions that are no longer asked ('What is the context in which you will work on this?',
   // 'What do you want to change?'). They are kept in saved boards and not shown.
-  ASPIRATION_KEPT: ['context', 'challenge'],
+  // Since 2026-12-18 also 'difference' ('What do people around you take for granted that you see
+  // differently?'): Iida keeps three questions, the aim, the values and the future.
+  ASPIRATION_KEPT: ['context', 'challenge', 'difference'],
+  // The choice between one's own aim and a shared one (the intro's last screen, Start anew, the switch on
+  // Reflect) is parked since 2026-12-18 (Iida): everyone gets the same questions. `true` brings it back;
+  // the wording for a shared aim is still in SHARED, and a board keeps the choice it was saved with.
+  AIM_CHOICE: false,
   ASPIRATION_QUESTIONS: [
     // Reworded on 2026-11-26 to bring out the broker's own why (values, reasons, the future they imagine),
     // following the thesis: aspirations as the capacity to envision and steer toward a future (Appadurai),
@@ -604,9 +649,11 @@ BT.config = {
     // (interview of 26 November; the thesis on brokers challenging an underlying premise). The second asks
     // for the values under it, the third for the future the broker imagines. ('What do you want to change, and
     // where?' was the third for an hour; Iida wanted the future back.)
-    { id: 'difference', text: 'What do people around you take for granted that you see differently?' },
-    { id: 'why', text: 'Why does that matter to you? What do you value here?' },
-    { id: 'timeframe', text: 'What future do you imagine if this changes?' }
+    // Since 2026-12-18 (Iida): three questions, worded so that they suit one person and a group alike (they
+    // were the questions for a shared aim). Before: 'difference' (now in ASPIRATION_KEPT), 'Why does that
+    // matter to you? What do you value here?' and 'What future do you imagine if this changes?'.
+    { id: 'why', text: 'What values guide you in this work?' },
+    { id: 'timeframe', text: 'What future do you imagine once this aim is reached?' }
   ],
 
   // The page shown before the tool itself, on a board that is new and empty: what the tool is for, and the
@@ -629,7 +676,8 @@ BT.config = {
       // "This tool helps you make sense of…" until 2026-12-15: Iida wanted the four steps named here, as a
       // sample of what follows; this wording of it is Claude's.
       'This tool takes you through **four steps** to make sense of that entangled landscape, find your way in it and create new common ground.'],
-    image: 'img/onboarding/board.jpg',
+    // Since 2026-12-18 the welcome is the front page, with Tuike's drawing in place of a picture of the tool.
+    image: 'img/drawings/reaching-for-a-star.png',
     // The last screen (redone 2026-12-15, now that it follows the steps' screens): `aim` is its heading and
     // `intro` the text under it, on the left; `question` stands over the two boxes on the right, and each
     // box has its name and one line (`text`). Until then the heading was the question "What do you want to
@@ -670,21 +718,27 @@ BT.config = {
     // The welcome (`title`, `text`) is the first screen and the choice (`intro`, `question`, `options`) the
     // last (Iida, 2026-12-15). Between them, one screen for each step of the tool (Iida and Tuike, 2026-12-14): what the step is
     // for and what the broker gets from it, not how it is used. The number and the name come from the step
-    // itself. `image`: the address of the screen's picture (an abstract illustration, not a picture of the
+    // itself. `play`: which of the moving cursors of js/intro.js runs over the picture (Tuike, 2026-12-17).
+    // `image`: the address of the screen's picture (an abstract illustration, not a picture of the
     // tool); while it is empty a crossed box stands in its place. `text` is a list of paragraphs.
     // Each text says why the step helps towards what the welcome screen promises (making sense of the
     // landscape, finding your way in it, creating common ground), not what one does in it (Iida, 2026-12-15:
     // value, not features).
     // The four texts are Claude's stand-ins until Iida writes them (docs/placeholders.md).
     steps: [
-      { step: 'reflect', image: 'img/onboarding/reflect.jpg', text: ['When you want to change the world, a clear aim tells you what is relevant and what is not. Write down what you are aiming for and why, and use it as the reference for everything that follows.'] },
-      { step: 'map', image: 'img/onboarding/board.jpg', text: ['Your aim is affected by many things at once, from single events to wider trends. Mapping what you notice, and how one thing shapes another, gives you one picture of the whole instead of separate impressions.'] },
-      { step: 'influence', image: '', text: ['The picture remains incomplete until you contextualize your observations. Three preset quadrant charts help you make sense of the observations, and through them, the environment in which you will act.'] },
-      { step: 'carry', image: '', text: ['The world does not change by one person acting alone. To conclude, write down what the first three steps have shown you. You finish with your thinking in a form you can share, ready to bring others in on the work.'] }
+      { step: 'reflect', image: 'img/onboarding/reflect.jpg', play: 'reflect', text: ['When you want to change the world, a clear aim tells you what is relevant and what is not. Write down what you are aiming for and why, and use it as the reference for everything that follows.'] },
+      { step: 'map', image: 'img/onboarding/board.jpg', play: 'observe', text: ['Your aim is affected by many things at once, from single events to wider trends. Mapping what you notice, and how one thing shapes another, gives you one picture of the whole instead of separate impressions.'] },
+      { step: 'influence', image: 'img/onboarding/analyze.jpg', play: 'analyze', text: ['The picture remains incomplete until you contextualize your observations. Three preset quadrant charts help you make sense of the observations, and through them, the environment in which you will act.'] },
+      { step: 'carry', image: 'img/onboarding/articulate.jpg', play: 'articulate', text: ['The world does not change by one person acting alone. To conclude, write down what the first three steps have shown you. You finish with your thinking in a form you can share, ready to bring others in on the work.'] }
     ],
     // The buttons that move between the screens. On the last screen `next` gives way to `start`; `skip`
     // (from the welcome on) goes straight to the choice.
-    next: 'Next', back: 'Back', skip: 'Skip intro'
+    next: 'Next', back: 'Back', skip: 'Skip intro',
+    // The intro's last screen while the choice of aim is parked (AIM_CHOICE): it says that the intro is
+    // over and what Start leads to. Claude's wording (2026-12-18), listed in docs/placeholders.md.
+    ready: { title: 'Ready to start?',
+      text: ['That was the introduction. Start opens the tool at step 1, Reflect, where you write down your aim.', 'Your work is saved in this browser as you go, and you can move between the four steps at any time.'],
+      image: 'img/drawings/paper-star-pencil.png' }
   },
   // The page shown in place of the welcome page whenever the tool is opened and this browser already holds
   // work (Iida, 2026-12-08): continue, from this browser or from a saved file, or start anew. A click on
@@ -695,8 +749,8 @@ BT.config = {
     title: 'Welcome back',
     question: 'Continue your previous work, or start anew?',
     options: [
-      { id: 'continue', name: 'Continue previous work', text: 'Pick up where you left off.' },
-      { id: 'new', name: 'Start anew', text: 'Begin with an empty board.' }
+      { id: 'continue', name: 'Continue previous work', text: 'Pick up where you left off.', icon: 'download' },
+      { id: 'new', name: 'Start anew', text: 'Begin with an empty board.', icon: 'star' }
     ],
     browser: 'Continue with what is in this browser',
     file: 'Open a saved file from your computer',
@@ -717,10 +771,10 @@ BT.config = {
     REFLECT: { question: 'Take a moment to reflect on the future you and others want to steer towards, and why it matters to each of you.',
       how: 'Answer as many of the questions as you like. Only the shared aim is needed: it stays in view through the rest of the work.' },
     ASPIRATION: {
-      aim: 'In one sentence, what are you aiming for together?',
-      difference: 'In what different ways do the people involved see this?',
-      why: 'What matters to each of them here?',
-      timeframe: 'What future do you imagine if this goes well?'
+      // Since 2026-12-18 (Iida): the aim question has no "together" (it is the same as for one's own aim),
+      // the values question is hers, and the future question is her idea in Claude's wording.
+      // and since later that day these are the questions for everyone (ASPIRATION_QUESTIONS), so nothing
+      // differs here. Before: 'In what different ways do the people involved see this?' as the second question.
     },
     CARRY: { how: 'Rewrite the shared aim if it has changed on the way.',
       questions: { say: 'What have you learned, and what happens next?' } }
@@ -752,4 +806,30 @@ BT.config = {
     'To copy a card, click it and press Ctrl+C (Cmd+C on a Mac), then Ctrl+V to paste.',
     'Your work is saved in this browser as you go. Save keeps a copy on your computer, and Open file brings it back.'
   ]
+};
+
+// The drawn signs (Tuike, 2026-12-17 and 18): one line weight, round ends. Next and Back, the toolbar's undo,
+// redo and zoom signs, the menus' chevron, and the signs in the start windows. BT.icon(name) makes one, the
+// size of the text it stands in unless a size in pixels is given.
+BT.ICONS = {
+  next: ['M4 12h15M13 6l6 6-6 6'],
+  back: ['M20 12H5M11 6l-6 6 6 6'],
+  undo: ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'],
+  redo: ['M21 7v6h-6', 'M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7'],
+  minus: ['M5 12h14'],
+  plus: ['M12 5v14M5 12h14'],
+  chevron: ['M7 10l5 5 5-5'],
+  download: ['M12 4v11M7 10.5l5 5 5-5M5 19.5h14'],
+  upload: ['M12 15V4M7 9l5-5 5 5M5 19.5h14'],
+  star: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 16.8l-5.3 2.8 1.1-5.8-4.3-4.1 5.9-.8z'],
+  eye: ['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z']
+};
+BT.icon = function (name, size, weight) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const set = { 'class': 'icon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': weight || 2.6,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', width: size || '1em', height: size || '1em' };
+  for (const k in set) svg.setAttribute(k, set[k]);
+  (BT.ICONS[name] || []).forEach(function (d) { svg.appendChild(document.createElementNS(NS, 'path')).setAttribute('d', d); });
+  return svg;
 };

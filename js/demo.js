@@ -16,6 +16,7 @@ BT.demoBoard = {
   },
   "carry": {
     "seen": "This is less about technology than about who gets to open the conversation. The outside world is already having it; inside, a few people keep it closed.",
+    "values": "That we should decide for ourselves what we depend on: most people here would agree with that. That it is worth paying more or moving slower for: that will be contested.",
     "say": "The CTO. Not that we should leave our supplier, but that last week showed what it costs to have no plan, and that my team could try an alternative first."
   },
   "analyses": [

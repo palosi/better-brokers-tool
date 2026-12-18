@@ -9,6 +9,8 @@ BT.editor = (function () {
 
   let box;               // #editor: holds the text box of a note being typed
   let scrim, card;       // #card-scrim and, in it, #card: the open card
+  let sideFrom, sideTo, sideArrows;     // the cards on each side of the open card, and the arrows that join them to it
+  let sidesFor = '';     // what the sides were last drawn from
   // What is being edited: { id, cat, own, panel, textarea, fresh }.
   // panel is true for the open card, false for a note, which is typed in place on the board.
   let current = null;
@@ -39,7 +41,9 @@ BT.editor = (function () {
     box.textContent = '';
     scrim.hidden = true;
     card.textContent = '';
-    document.body.classList.remove('card-open');
+    sideFrom.textContent = sideTo.textContent = sideArrows.textContent = '';
+    sidesFor = '';
+    document.body.classList.remove('card-open', 'peeking');
     V.setHighlight(null);
     board().inert = false;
     board().classList.remove('typing');
@@ -50,20 +54,144 @@ BT.editor = (function () {
 
   // ---- the open card ----
 
+  // The cross that closes the card and, next to it, the eye: while the eye is held, with the pointer or with
+  // Space or Enter, the card and the side cards fade and the whole board shows; letting go brings them back.
+  function corner() {
+    const close = button('card-close', '✕');
+    close.setAttribute('aria-label', C.FACTOR_EDITOR.closeLabel);
+    close.setAttribute('data-close', '1');
+    close.addEventListener('click', function () { api.close(); });
+    const eye = button('card-eye');
+    eye.setAttribute('aria-label', N.holdMap);
+    eye.setAttribute('data-eye', '1');
+    eye.appendChild(BT.icon('eye', 20, 1.8));
+    eye.appendChild(make('span', 'tip', N.holdMap));
+    const peek = function (on) { document.body.classList.toggle('peeking', on); };
+    eye.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      e.preventDefault();
+      try { eye.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
+      peek(true);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (name) { eye.addEventListener(name, function () { peek(false); }); });
+    eye.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); peek(true); } });
+    eye.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') peek(false); });
+    eye.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    card.appendChild(eye);
+    card.appendChild(close);
+  }
+
+  // The cards joined to the open one by an arrow (not notes, and not cards that only sit near it): those
+  // with an arrow into it, and those it has an arrow to. A connection with a head at both ends counts as both.
+  function neighbours(id) {
+    const from = [], to = [];
+    const add = function (list, other) {
+      const it = S.getItem(other);
+      if (it && S.category(it.kind) !== 'note' && list.indexOf(it) < 0) list.push(it);
+    };
+    S.getBoard().connections.forEach(function (c) {
+      if ((c.from !== id && c.to !== id) || c.from === c.to) return;
+      const other = c.from === id ? c.to : c.from;
+      const leaves = c.arrow === 'to' ? c.from === id : c.arrow === 'from' ? c.to === id : null;
+      if (c.arrow === 'both') { add(from, other); add(to, other); }
+      else if (leaves === true) add(to, other);
+      else if (leaves === false) add(from, other);
+    });
+    return { from: from, to: to };
+  }
+
+  // The strip along the bottom of a side card: the name and the colour of what it relates to, as on the board.
+  function strip(item) {
+    if (S.category(item.kind) !== 'factor') return null;
+    if (item.layer === C.LAYER_OTHER.id) {
+      const own = (item.relates || '').replace(/\s+/g, ' ').trim();
+      return { name: own || C.LAYER_OTHER.name, fill: S.ownColour(item.tint) || '#efefec' };
+    }
+    for (let i = 0; i < C.LAYERS.length; i++) if (C.LAYERS[i].id === item.layer) return { name: C.LAYERS[i].name, fill: 'var(--layer-' + (i + 1) + ')' };
+    return null;
+  }
+
+  function drawSides() {
+    if (!current || !current.panel) return;
+    const n = neighbours(current.id);
+    // An empty side offers to add an observation there (Iida, 2026-12-18, being tried): on the left one that
+    // shapes this card, on the right one that this card shapes, as the card's own two buttons do. Like them
+    // it waits until this card has been described, and it is not offered in a step with a scale.
+    const here = S.getItem(current.id), canAdd = !stageDef().scale && !!here && S.category(here.kind) === 'factor';
+    const ready = !!here && !!here.text.trim();
+    const sig = current.id + canAdd + ready + JSON.stringify([n.from, n.to].map(function (l) { return l.map(function (it) { return [it.id, it.text, it.layer, it.relates, it.tint]; }); }));
+    if (sig === sidesFor) { drawArrows(); return; }
+    sidesFor = sig;
+    [[sideFrom, n.from, N.sideFrom, N.sideFromNone], [sideTo, n.to, N.sideTo, N.sideToNone]].forEach(function (s) {
+      const box = s[0], list = s[1];
+      box.textContent = '';
+      box.classList.toggle('empty', !list.length);
+      box.appendChild(make('div', 'side-label', s[2]));
+      // An empty side says so, in a dashed pill under its label.
+      if (!list.length && canAdd) {
+        const add = button('side-none side-add', N.addObservation);
+        add.setAttribute('data-side-add', box === sideFrom ? 'why' : 'next');
+        add.disabled = !ready;
+        add.addEventListener('click', function () { api.openAsk(current.id, box === sideFrom ? 'why' : 'next'); });
+        box.appendChild(add);
+        return;
+      }
+      if (!list.length) { box.appendChild(make('div', 'side-none', s[3])); return; }
+      list.forEach(function (it, i) {
+        const b = button('side-card');
+        b.setAttribute('data-side-card', it.id);
+        b.style.setProperty('--tilt', (i % 2 ? 4 : -4) + 'deg');
+        b.appendChild(make('span', '', it.text));
+        const st = strip(it);
+        if (st) { const bar = make('i', '', st.name); bar.style.background = st.fill; b.appendChild(bar); }
+        else b.classList.add('plain');
+        // Opens that card in the middle, with its own connections on each side. What was typed here is
+        // kept as typed; this card is then on one of that card's sides, and a click on it leads back.
+        b.addEventListener('click', function () { api.open(it.id); });
+        box.appendChild(b);
+      });
+    });
+    drawArrows();
+  }
+
+  // A white arrow from each card on the left to the open card, and from the open card to each on the right.
+  function drawArrows() {
+    sideArrows.textContent = '';
+    if (!current || !current.panel || !sideFrom.offsetParent) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const base = scrim.getBoundingClientRect(), w = card.getBoundingClientRect();
+    const cy = w.top + w.height / 2 - base.top;
+    const n = function (v) { return v.toFixed(1); };
+    const draw = function (ax, ay, bx, by) {
+      const mx = (ax + bx) / 2;
+      const d = 'M' + n(ax) + ' ' + n(ay) + ' C' + n(mx) + ' ' + n(ay) + ' ' + n(mx) + ' ' + n(by) + ' ' + n(bx) + ' ' + n(by) +
+        ' M' + n(bx - 6) + ' ' + n(by - 6) + ' L' + n(bx) + ' ' + n(by) + ' L' + n(bx - 6) + ' ' + n(by + 6);
+      const p = document.createElementNS(NS, 'path');
+      const set = { d: d, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+      for (const k in set) p.setAttribute(k, set[k]);
+      sideArrows.appendChild(p);
+    };
+    [[sideFrom, true], [sideTo, false]].forEach(function (s) {
+      const box = s[0].getBoundingClientRect();
+      [].forEach.call(s[0].querySelectorAll('.side-card'), function (b) {
+        const r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+        if (y < box.top || y > box.bottom) return;     // scrolled out of sight
+        if (s[1]) draw(r.right + 4 - base.left, y - base.top, w.left - 5 - base.left, cy);
+        else draw(w.right + 5 - base.left, cy, r.left - 5 - base.left, y - base.top);
+      });
+    });
+  }
+
   // Two columns, split by a thin line. Left: the label, the text field with the step's question inside its
   // box, the prompt with its two buttons, and Delete. Right: what the observation relates to.
   function buildFactor(item) {
     const id = item.id, T = C.FACTOR_EDITOR;
     card.textContent = '';
-    const close = button('card-close', '✕');
-    close.setAttribute('aria-label', T.closeLabel);
-    close.setAttribute('data-close', '1');
-    close.addEventListener('click', function () { api.close(); });
     const cols = make('div', 'card-cols'), left = make('div', 'card-left'), right = make('div', 'card-right');
     cols.appendChild(left);
     cols.appendChild(right);
     card.appendChild(cols);
-    card.appendChild(close);
+    corner();
 
     // -- left: the observation itself --
     const label = make('div', 'card-label', C.FACTOR_KINDS[0].label);
@@ -89,7 +217,8 @@ BT.editor = (function () {
       const prompt = make('div', 'card-prompt');
       prompt.appendChild(make('h3', '', T.askHeading));
       const row = make('div', 'card-prompt-buttons');
-      const asks = [['next', T.nextButton], ['why', T.whyButton]].map(function (a) {
+      // What shapes it is on the left and what it shapes on the right, as on the sides of the card (Iida, 2026-12-18).
+      const asks = [['why', T.whyButton], ['next', T.nextButton]].map(function (a) {
         const b = button('', a[1]);
         b.setAttribute('data-ask', a[0]);
         b.addEventListener('click', function () { api.openAsk(id, a[0]); });
@@ -283,9 +412,6 @@ BT.editor = (function () {
   function buildAction(item) {
     const id = item.id;
     card.textContent = '';
-    const close = button('card-close', '✕');
-    close.setAttribute('aria-label', C.FACTOR_EDITOR.closeLabel);
-    close.addEventListener('click', function () { api.close(); });
     const left = make('div', 'card-left');
     const label = make('div', 'card-label', C.ACTION_EDITOR.title);
     label.id = 'card-label';
@@ -306,7 +432,7 @@ BT.editor = (function () {
     foot.appendChild(del);
     left.appendChild(foot);
     card.appendChild(left);
-    card.appendChild(close);
+    corner();
     return ta;
   }
 
@@ -340,6 +466,7 @@ BT.editor = (function () {
       document.body.classList.add('card-open');
       // The board behind the card cannot be reached with Tab while the card is open.
       board().inert = true;
+      drawSides();
     }
     api.reposition();
     current.focus = focus;
@@ -453,6 +580,7 @@ BT.editor = (function () {
   function onStateChange() {
     if (!current) return;
     if (!S.getItem(current.id)) { current = null; hide(); if (api.onIdle) api.onIdle(); return; }
+    drawSides();
     api.reposition();
   }
 
@@ -460,20 +588,29 @@ BT.editor = (function () {
     box = element;
     scrim = document.getElementById('card-scrim');
     card = document.getElementById('card');
+    sideFrom = document.getElementById('side-from');
+    sideTo = document.getElementById('side-to');
+    sideArrows = document.getElementById('side-arrows');
     S.subscribe(onStateChange);
+    // The arrows follow the card when it grows or the window changes.
+    window.addEventListener('resize', drawArrows);
+    if (window.ResizeObserver) new ResizeObserver(drawArrows).observe(card);
+    sideFrom.addEventListener('scroll', drawArrows);
+    sideTo.addEventListener('scroll', drawArrows);
 
-    // In the open card: Escape closes and keeps what was written, and Tab stays inside the card.
-    card.addEventListener('keydown', function (e) {
+    // In the open card and the cards on its sides: Escape closes and keeps what was written, and Tab stays
+    // among them.
+    scrim.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); api.close(); return; }
       if (e.key !== 'Tab') return;
-      const all = [].slice.call(card.querySelectorAll('button, textarea, input')).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+      const all = [].slice.call(scrim.querySelectorAll('button, textarea, input')).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
       if (!all.length) return;
       const first = all[0], last = all[all.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     });
     // A press on the dimmed board closes the card and keeps what was written.
-    scrim.addEventListener('mousedown', function (e) { if (e.target === scrim && !tooSoon()) { e.preventDefault(); api.close(); } });
+    scrim.addEventListener('mousedown', function (e) { if (!e.target.closest('#card, .side-card, .side-add') && !tooSoon()) { e.preventDefault(); api.close(); } });
     scrim.addEventListener('click', function (e) { if (tooSoon()) { e.stopPropagation(); e.preventDefault(); } }, true);
     // A new press anywhere is the user's own, whatever the clock says.
     document.addEventListener('pointerdown', function () { openedAt = 0; }, true);

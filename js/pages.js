@@ -81,8 +81,11 @@ BT.pages = (function () {
     const qs = questions(page);
     if (at[page] === null) {
       // The first time: at the first question without an answer, or at the overview if all have one.
+      // Articulate starts at its first question, the aim, which is already filled in with what was written
+      // in Reflect, to be read again and rewritten (Iida, 2026-12-18: before, it opened on the first empty
+      // question and so passed the aim by).
       const open = qs.map(answered).indexOf(false);
-      at[page] = open < 0 ? qs.length : open;
+      at[page] = open < 0 ? qs.length : page === 'carry' ? 0 : open;
     }
     const now = Math.max(0, Math.min(at[page], qs.length));
     const go = function (n) { endTyping(); at[page] = n; draw(); };
@@ -90,11 +93,10 @@ BT.pages = (function () {
     const wrap = make('div', 'qa');
     wrap.setAttribute('data-page', page);
 
-    // Left: the step's sentence and guidance, the own or shared aim, the list of questions, Overview.
+    // Left: the step's instruction, the own or shared aim, the list of questions, Overview.
     const left = make('div', 'qa-left');
-    left.appendChild(make('h1', 'qa-h', def.question));
-    left.appendChild(make('p', 'qa-g', def.how));
-    if (page === 'reflect' && C.WELCOME) {
+    left.appendChild(make('p', 'qa-text', def.text));
+    if (page === 'reflect' && C.WELCOME && C.AIM_CHOICE) {
       const sw = make('div', 'switch'), mode = S.getMode() || C.WELCOME.options[0].id;
       C.WELCOME.options.forEach(function (o) {
         const b = button('', o.name);
@@ -162,12 +164,14 @@ BT.pages = (function () {
       main.appendChild(ta);
       const buttons = make('div', 'qa-buttons');
       if (now > 0) {
-        const back = button('btn outline', '← ' + N.back);
+        const back = button('btn outline', ' ' + N.back);
+        back.insertBefore(BT.icon('back'), back.firstChild);
         back.setAttribute('data-back', '1');
         back.addEventListener('click', function () { go(now - 1); });
         buttons.appendChild(back);
       }
-      const next = button('btn solid', N.nextQuestion + ' →');
+      const next = button('btn solid', N.nextQuestion + ' ');
+      next.appendChild(BT.icon('next'));
       next.setAttribute('data-next-question', '1');
       next.addEventListener('click', function () { go(now + 1); });
       buttons.appendChild(next);
@@ -208,7 +212,8 @@ BT.pages = (function () {
         // Articulate is the last step: its overview leads to the Save tab, the one place where saving happens.
         const save = make('div', 'save-go');
         save.appendChild(make('p', '', C.CARRY.save));
-        const b = button('btn solid', N.saveWork + ' →');
+        const b = button('btn solid', N.saveWork + ' ');
+        b.appendChild(BT.icon('next'));
         b.setAttribute('data-save-go', '1');
         b.addEventListener('click', function () { BT.ui.go('save'); });
         save.appendChild(b);

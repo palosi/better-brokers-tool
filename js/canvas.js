@@ -17,7 +17,7 @@ BT.canvas = (function () {
   // around the area, in pixels; STAGE_LABELS: the room the names above and below it take, in board units.
   const STAGE_ZOOM = BASE_ZOOM * 0.7, STAGE_EDGE = 22, STAGE_LABELS = 78;
   const RADIUS = 11, EDGE = 5;     // a card's corners; how far outside a card its selection outline is drawn
-  const WHY_SIZE = 11, ARROW_GAP = 5;     // the gap keeps an arrowhead clear of the card's outline
+  const WHY_SIZE = 11, ARROW_GAP = 3;     // the gap keeps an arrowhead clear of the card's outline
   const ACTION_STRIP = '\u0000action';     // the name of the strip of an action, which no type can have
   const BAR_H = 34, BAR_SPACING = 1;     // the strip along the bottom of an observation (its layer) or an action
 
@@ -69,8 +69,8 @@ BT.canvas = (function () {
       layers: C.LAYERS.map(function (l, i) { return v('--layer-' + (i + 1)); }),
       line: parseFloat(v('--line')), heavy: parseFloat(v('--line-heavy')),
       blue: v('--blue'), text: v('--text'), note: v('--note'), sheet: v('--sheet'), guide: v('--guide'),
-      // A connection is a solid grey line with a slim dark arrowhead (Tuike, 2026-12-15).
-      conn: '#8a8a8a', head: '#555555', faint: '#b5b5b0', axis: '#c4c4be', outline: '#e6e6e1'
+      // A connection is a solid grey line with an open drawn arrowhead (Tuike, 2026-12-18).
+      conn: '#8a8a8a', head: '#6f6f6f', faint: '#b5b5b0', axis: '#c4c4be', outline: '#e6e6e1'
     };
   }
 
@@ -632,14 +632,21 @@ BT.canvas = (function () {
     });
   }
 
-  // Where the straight line from (fromX, fromY) to the centre of `item` meets the edge of its card.
-  function edgePoint(item, fromX, fromY) {
-    const L = sizes[item.id];
-    const dx = fromX - item.x, dy = fromY - item.y;
-    if (!dx && !dy) return { x: item.x, y: item.y };
-    const hw = L.w / 2 + ARROW_GAP, hh = L.h / 2 + ARROW_GAP;
-    const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
-    return { x: item.x + dx * Math.min(1, t), y: item.y + dy * Math.min(1, t) };
+  // A connection leaves from the middle of one side of its card and arrives at the middle of one side of
+  // the other (Tuike, 2026-12-18): the sides that face each other, left and right when the cards sit mostly
+  // side by side, top and bottom when they sit mostly above each other. The line bends gently out of each
+  // side. Returns the two ends, each with the direction (ux, uy) that points out of its card, and the path.
+  function route(a, b) {
+    const A = sizes[a.id], B = sizes[b.id];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const horiz = Math.abs(dx) / ((A.w + B.w) / 2) >= Math.abs(dy) / ((A.h + B.h) / 2);
+    const sx = dx >= 0 ? 1 : -1, sy = dy >= 0 ? 1 : -1;
+    const s = horiz ? { x: a.x + sx * (A.w / 2 + 2), y: a.y, ux: sx, uy: 0 } : { x: a.x, y: a.y + sy * (A.h / 2 + 2), ux: 0, uy: sy };
+    const e = horiz ? { x: b.x - sx * (B.w / 2 + ARROW_GAP), y: b.y, ux: -sx, uy: 0 } : { x: b.x, y: b.y - sy * (B.h / 2 + ARROW_GAP), ux: 0, uy: -sy };
+    const k = Math.min(90, Math.max(30, (horiz ? Math.abs(e.x - s.x) : Math.abs(e.y - s.y)) / 2));
+    const n = function (v) { return v.toFixed(1); };
+    const d = 'M' + n(s.x) + ' ' + n(s.y) + ' C' + n(s.x + s.ux * k) + ' ' + n(s.y + s.uy * k) + ' ' + n(e.x + e.ux * k) + ' ' + n(e.y + e.uy * k) + ' ' + n(e.x) + ' ' + n(e.y);
+    return { s: s, e: e, d: d };
   }
 
   function renderConnections() {
@@ -647,38 +654,28 @@ BT.canvas = (function () {
     g.textContent = '';
     S.getBoard().connections.forEach(function (c) {
       // Only between cards that are drawn in this view, and from where they sit in it.
-      if (!places[c.from] || !places[c.to]) return;
+      if (!places[c.from] || !places[c.to] || !sizes[c.from] || !sizes[c.to]) return;
       const a = { id: c.from, x: places[c.from].x, y: places[c.from].y }, b = { id: c.to, x: places[c.to].x, y: places[c.to].y };
       const selected = selection && selection.type === 'connection' && selection.id === c.id;
-      const ends = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-      // An arrowhead sits where the line meets the card it points at. The visible line stops inside the
-      // arrowhead, so that the tip of the arrowhead is also the end of the line.
-      const len = selected ? 16 : 13.5, half = selected ? 6.5 : 5.5;
       // In a stage with a scale the connections are thin grey lines with no arrowheads: the cards are
       // sorted there, and what shapes what is read on the map.
       const plain = !!stage;
-      const shown = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-      const heads = [];
-      const head = function (target, other, xKey, yKey) {
-        const tip = edgePoint(target, other.x, other.y);
-        const ang = Math.atan2(target.y - other.y, target.x - other.x);
-        const bx = tip.x - Math.cos(ang) * len, by = tip.y - Math.sin(ang) * len;
-        const px = -Math.sin(ang) * half, py = Math.cos(ang) * half;
-        // A slim pointed arrowhead, notched at the back.
-        const nx = tip.x - Math.cos(ang) * len * 0.75, ny = tip.y - Math.sin(ang) * len * 0.75;
-        heads.push([tip.x, tip.y, bx + px, by + py, nx, ny, bx - px, by - py]);
-        shown[xKey] = nx;
-        shown[yKey] = ny;
-      };
-      if (!plain && (c.arrow === 'to' || c.arrow === 'both')) head(b, a, 'x2', 'y2');
-      if (!plain && (c.arrow === 'from' || c.arrow === 'both')) head(a, b, 'x1', 'y1');
+      const r = route(a, b);
       const tone = selected ? style.blue : plain ? style.faint : style.conn;
-      el('line', Object.assign({ stroke: tone, 'stroke-width': selected ? style.heavy : style.line }, shown), g);
-      heads.forEach(function (pts) {
-        el('polygon', { points: pts.map(function (n) { return n.toFixed(1); }).join(' '), fill: selected ? style.blue : style.head, stroke: 'none' }, g);
-      });
+      el('path', { d: r.d, fill: 'none', stroke: tone, 'stroke-width': selected ? style.heavy : style.line, 'stroke-linecap': 'round' }, g);
+      // The head is open and drawn, the head of the Next arrow, with its tip on the end of the line. The
+      // start of the line has no mark.
+      const head = function (p) {
+        const len = selected ? 6 : 5, half = selected ? 6 : 5;
+        const bx = p.x + p.ux * len, by = p.y + p.uy * len, px = -p.uy * half, py = p.ux * half;
+        const n = function (v) { return v.toFixed(1); };
+        el('path', { d: 'M' + n(bx + px) + ' ' + n(by + py) + ' L' + n(p.x) + ' ' + n(p.y) + ' L' + n(bx - px) + ' ' + n(by - py), fill: 'none',
+          stroke: selected ? style.blue : style.head, 'stroke-width': selected ? 2.4 : 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+      };
+      if (!plain && (c.arrow === 'to' || c.arrow === 'both')) head(r.e);
+      if (!plain && (c.arrow === 'from' || c.arrow === 'both')) head(r.s);
       // A wide invisible line on top makes the connection easy to click.
-      el('line', Object.assign({ stroke: 'transparent', 'stroke-width': 14, 'data-connection-id': c.id, cursor: 'pointer' }, ends), g);
+      el('path', { d: r.d, fill: 'none', stroke: 'transparent', 'stroke-width': 14, 'data-connection-id': c.id, cursor: 'pointer' }, g);
     });
   }
 

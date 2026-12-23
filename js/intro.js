@@ -2,8 +2,8 @@ window.BT = window.BT || {};
 
 // The moving cursors over the pictures of the intro (Tuike, 17 December 2026): on each step's screen a cursor
 // uses the tool in the picture, again and again while the screen is open. Reflect: an answer is typed.
-// Observe: a card is added, filled in and connected. Analyze: a card is dragged higher up the chart.
-// Articulate: Next question is pressed and the next answer is typed. The places are those of Tuike's
+// Observe: a card is added, filled in and connected to the card it shapes. Analyze: a card is dragged down the chart, from Taking root to Tightening its hold.
+// Articulate: the answer to the question about values is typed and Next question is pressed. The places are those of Tuike's
 // pictures (img/onboarding), counted in a window of 1080 by 540 whose right half is the picture; the texts
 // typed are her stand-ins. With the system's reduced-motion setting nothing moves.
 BT.intro = (function () {
@@ -48,32 +48,50 @@ BT.intro = (function () {
       await sleep(500); c.remove(); await move(625, 279, 700, id); $('f').style.opacity = 1; await click(id); $('f').style.opacity = 0; await sleep(1600);
     },
     observe: async function (id) {
-      L.innerHTML = '<div class="btnflash" id="oba-f" style="left:726px;top:495px;width:99px;height:25px"></div><div class="ncard" id="oba-nc" style="left:612px;top:383px"><p id="oba-nt"></p><b id="oba-nb">&nbsp;</b></div><svg style="position:absolute;left:0;top:0;overflow:visible" width="1080" height="540"><defs><marker id="obah" viewBox="0 0 24 24" refX="19" refY="12" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M13 6l6 6-6 6" fill="none" stroke="#6f6f6f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path id="oba-ln" d="" fill="none" stroke="#8a8a8a" stroke-width="1.3"/></svg><div class="pt" id="oba-pt" style="left:750px;top:420px"></div>';
-      place(1000, 300); await sleep(700); chk(id); await move(775, 507, 900, id); $('f').style.opacity = 1; await click(id); $('f').style.opacity = 0;
-      $('nc').classList.add('on'); await sleep(400); await move(650, 408, 600, id);
-      const c = await type($('nt'), 'Our team trialled an open-source tool last spring, and it worked.', id, 34); c.remove();
-      $('nb').textContent = 'DAY TO DAY'; $('nb').style.background = '#f2734f'; await sleep(500); chk(id);
-      $('pt').style.opacity = 1; await move(750, 420, 600, id); cur.classList.add('down');
+      // The picture already holds the card "The old guard…" and its connection to the values card. A piece
+      // of empty board (img/onboarding/board-clear.png) covers both, and the cursor then makes them: it
+      // presses + Observation, writes the card, which gets its type, Paradigms, and draws the connection
+      // to the values card (Iida, 2026-12-23; until then it wrote a Day to day card in the empty corner
+      // and drew a line that ended under the values card). The picture is 760 by 700 and is shown at
+      // 0.7714 of its size, 23 to the left of the half's edge: a place x, y in it is 516.9 + 0.7714 x,
+      // 0.7714 y here. The card stands 15 to the left of the one in the picture, whose last letters touch the
+      // edge of the half, and its lines break where the picture's do.
+      L.innerHTML = '<img class="sprite" src="img/onboarding/board-clear.png" alt="" style="left:911.1px;top:305.5px;width:192.1px;height:157.4px"><div class="btnflash" id="oba-f" style="left:737px;top:494px;width:99px;height:25px"></div><div class="ncard" id="oba-nc" style="left:938px;top:339.4px"><p id="oba-nt" style="white-space:pre;font-size:9.4px"></p><b id="oba-nb">&nbsp;</b></div><svg style="position:absolute;left:0;top:0;overflow:visible" width="1080" height="540"><defs><marker id="obah" viewBox="0 0 24 24" refX="19" refY="12" markerWidth="14" markerHeight="14" orient="auto" markerUnits="userSpaceOnUse"><path d="M13 6l6 6-6 6" fill="none" stroke="#6f6f6f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path id="oba-ln" d="" fill="none" stroke="#8a8a8a" stroke-width="1.3"/></svg><div class="pt" id="oba-pt" style="left:938px;top:386px"></div>';
+      place(1000, 250); await sleep(700); chk(id); await move(786, 506, 900, id); $('f').style.opacity = 1; await click(id); $('f').style.opacity = 0;
+      $('nc').classList.add('on'); await sleep(400); await move(970, 362, 600, id);
+      const c = await type($('nt'), 'The old guard at the\ncompany had different values\nthan the new employees.\nThey are now a minority, but\nstill hold a lot of power.', id, 20); c.remove();
+      $('nb').textContent = 'PARADIGMS'; $('nb').style.background = '#4d86ff'; await sleep(600); chk(id);
+      // The connection leaves the middle of the card's left side and arrives at the values card's right side.
+      const x0 = 938, y0 = 386, x1 = 912, y1 = 325.5;
+      $('pt').style.opacity = 1; await move(x0, y0, 600, id); cur.classList.add('down');
       const ln = $('ln');
-      await glide(900, id, function (e) {
-        const x = 750 + 50 * e, y = 420 - 52 * e;
-        ln.setAttribute('d', 'M750 420 Q ' + ((750 + x) / 2 + 12) + ' ' + ((420 + y) / 2 + 14) + ' ' + x + ' ' + y);
+      await glide(1000, id, function (e) {
+        const x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e, d = Math.max(4, (x0 - x) * 0.6);
+        ln.setAttribute('d', 'M' + x0 + ' ' + y0 + ' C ' + (x0 - d) + ' ' + y0 + ' ' + (x + d) + ' ' + y + ' ' + x + ' ' + y);
         place(x, y);
       });
-      ln.setAttribute('marker-end', 'url(#obah)'); cur.classList.remove('down'); $('pt').style.opacity = 0; await sleep(2000);
+      ln.setAttribute('marker-end', 'url(#obah)'); cur.classList.remove('down'); $('pt').style.opacity = 0;
+      await sleep(400); chk(id); await move(1010, 280, 700, id); await sleep(2200);
     },
     articulate: async function (id) {
-      L.innerHTML = '<div class="btnflash" id="oba-f" style="left:644px;top:294px;width:102px;height:28px"></div><div class="art" id="oba-art"><div class="in"><span class="lb">QUESTION 4 OF 4</span><h3>Who needs to hear this, and what would you tell them?</h3><div class="ans" id="oba-t"></div></div></div>';
-      place(980, 450); await sleep(1600); chk(id); await move(695, 308, 900, id); $('f').style.opacity = 1; await click(id); $('f').style.opacity = 0;
-      $('art').classList.add('on'); await sleep(700); chk(id); await move(600, 200, 600, id); await click(id);
-      const c = await type($('t'), 'Jari, before anyone else. I would tell him the conversation has already started outside, and that a small trial in my own team could show what choosing knowingly looks like.', id, 28);
-      await sleep(500); c.remove(); await move(900, 350, 800, id); await sleep(2200);
+      // The picture is the built tool's question about values with the Example's answer (retaken
+      // 2026-12-23). The patch hides the answer, which is then typed in over it, line for line as in the
+      // picture, and Next question is pressed (Iida, 2026-12-23: this question, not the next one; until
+      // then Next question was pressed first and "Who needs to hear this, and what would you tell them?"
+      // slid in and was answered with "Jari, before anyone else. …").
+      L.innerHTML = '<div class="patch" style="left:570px;top:214px;width:480px;height:62px"></div><div class="typed" id="oba-t" style="left:573.75px;top:216.4px;width:500px;font-size:12.83px;line-height:18.6px;white-space:pre"></div><div class="btnflash" id="oba-f" style="left:644px;top:294px;width:102px;height:28px"></div>';
+      place(980, 450); await sleep(900); chk(id); await move(600, 228, 900, id); await click(id);
+      const c = await type($('t'), 'Everyone here wants the company to keep running, whatever happens. What is\ncontested is what makes it safe: for the old guard, the biggest supplier; for my\nteam, being able to choose.', id, 24);
+      await sleep(600); c.remove(); await move(695, 308, 700, id); $('f').style.opacity = 1; await click(id); $('f').style.opacity = 0; await sleep(1800);
     },
     analyze: async function (id) {
-      L.innerHTML = '<div class="patch" style="left:633px;top:259px;width:98px;height:62px"></div><img class="sprite" id="oba-sp" src="img/onboarding/analyze-card.png" alt="" style="left:633px;top:259px">';
-      place(980, 420); await sleep(700); chk(id); await move(690, 285, 900, id); cur.classList.add('down');
+      // The card "We are extremely dependent on Microsoft…" starts up in Taking root and is dragged down to
+      // its place in the picture, in Tightening its hold (Iida, 2026-12-23; until then it was dragged the
+      // other way, from its place in the picture up into Taking root). The patch hides the card in the picture.
+      L.innerHTML = '<div class="patch" style="left:633px;top:259px;width:98px;height:62px"></div><img class="sprite" id="oba-sp" src="img/onboarding/analyze-card.png" alt="" style="left:622px;top:140px">';
+      place(980, 420); await sleep(700); chk(id); await move(679, 166, 900, id); cur.classList.add('down');
       const sp = $('sp'); sp.classList.add('lift'); await sleep(200);
-      await glide(1100, id, function (e) { const x = 633 - 11 * e, y = 259 - 119 * e; sp.style.left = x + 'px'; sp.style.top = y + 'px'; place(x + 57, y + 26); });
+      await glide(1100, id, function (e) { const x = 622 + 11 * e, y = 140 + 119 * e; sp.style.left = x + 'px'; sp.style.top = y + 'px'; place(x + 57, y + 26); });
       cur.classList.remove('down'); sp.classList.remove('lift'); await sleep(500); await move(880, 345, 800, id); await sleep(2000);
     }
   };

@@ -43,7 +43,8 @@ BT.config = {
     emptyTitle: 'Start with what you notice', emptyAdd: '+ Add your first observation',
     // The front page and the pages for coming back (Tuike, 17 December).
     front: [
-      { id: 'first', name: 'It’s my first time here', text: 'A short introduction to the four steps' },
+      // "A short introduction to the four steps" until 2026-12-23 (Iida: an introduction to the tool).
+      { id: 'first', name: 'It’s my first time here', text: 'A short introduction to the tool' },
       { id: 'back', name: 'I’m coming back', text: 'Open the file you saved, or start a new one' }
     ],
     fileHint: 'Choose the file you saved from the Brokers tool. Its name starts with brokers-board.',
@@ -91,7 +92,7 @@ BT.config = {
   // The number follows the numbered addresses of the earlier versions (v1 to v4): raise it when the
   // version at the main address moves to the next one. The wording is Claude's, after Iida's Finnish text.
   BETA: {
-    version: "7",
+    version: '7',
     notice: {
       label: 'Beta, version',
       title: 'This tool is still in beta',
@@ -344,7 +345,7 @@ BT.config = {
   // each step, the same for an own and a shared aim. It is shown in place of `question` and `how`, which
   // stay here for the tour and for reading back.
   REFLECT: { id: 'reflect', label: '1  Reflect',
-    text: 'Write your aim in one sentence. A rough version is enough: you can rewrite it at any time. The questions under it are there to give you more clarity on the aim. Answer them in any order, or leave them: only the aim is needed. When you have an aim, go on to step 2, Observe.',
+    text: 'Write your aim in one sentence. A rough version is enough: you can rewrite it at any time. The questions under it are there to give you more clarity on the aim. Answer them in any order, or leave them: only the aim is needed.',
     question: 'Take a moment to reflect on the future you want to steer towards, and why it matters to you.',
     how: 'Answer as many of the questions as you like. Only your aim is needed: it stays in view through the rest of the work.' },
   // The last step, after the board: a page like Reflect's, where the broker comes back to the aim, sees the
@@ -670,6 +671,8 @@ BT.config = {
     // `text` belongs with the title, as the welcome; `intro` leads into the question and sits just above it
     // (Iida's wording and division, 2026-12-10).
     // Words between two pairs of asterisks (**like this**) are set in bold.
+    // Not shown since 2026-12-23: Iida wanted the front page to hold only the welcome and the two choices.
+    // The words are kept here in case they find another place.
     // Two paragraphs since 2026-12-15 (Iida: space between the two sentences). `image`: the address of the
     // welcome screen's picture; while it is empty a crossed box stands in its place, as on the steps' screens.
     text: ['Brokers work between worlds: between teams, fields or organisations that see the same thing differently.',
@@ -725,11 +728,46 @@ BT.config = {
     // landscape, finding your way in it, creating common ground), not what one does in it (Iida, 2026-12-15:
     // value, not features).
     // The four texts are Claude's stand-ins until Iida writes them (docs/placeholders.md).
+    // Reworded 2026-12-23, at Iida's request, to carry the words of the screen before them (status quo,
+    // aspiration, "what you are aiming for", "words that others can follow"); Claude's wording, for her to
+    // review. Until then (Observe and Analyze were Iida's own wording, Reflect and Articulate agreed with her):
+    //   Reflect: "When you want to change the world, a clear aim tells you what is relevant and what is not.
+    //     Write down what you are aiming for and why, and use it as the reference for everything that follows."
+    //   Observe ended "…gives you one picture of the whole instead of separate impressions."
+    //   Analyze: "The picture remains incomplete until you contextualize your observations. Three preset
+    //     quadrant charts help you make sense of the observations, and through them, the environment in
+    //     which you will act."
+    //   Articulate: "The world does not change by one person acting alone. To conclude, write down what the
+    //     first three steps have shown you. You finish with your thinking in a form you can share, ready to
+    //     bring others in on the work."
+    // Before the steps' screens, one screen on what brokering is (Iida, 2026-12-23): `num` and `title` in
+    // place of a step's number and name, and `drawing`, a picture shown whole in the right half as the
+    // front page's is. The picture is the ring of the brokering slides (the team's work of December 2026).
+    // The text was first the front page's two paragraphs with the slides' closing sentence between them;
+    // Iida found that too much a mix of old and new. This version is Claude's (docs/placeholders.md), in
+    // the slides' own words where it can be: one paragraph for each thing the picture shows (the words in
+    // the ring, the status quo; then aspirations and practises), and a last one that says what the tool
+    // adds, in the tool's word, "aim". Changed by Iida the same day: the last paragraph opened with
+    // "Brokering is something people do, not a role they hold, and many do it without a name for it.",
+    // which she had removed; and the second ended "…everyday practises, such as connecting people,
+    // translating between fields and making sense of what is going on.", in place of which it now points
+    // to the website. "our website" looks like a link but leads nowhere yet: a note shows over it instead
+    // (Iida: something humorous for the beta testers; the note's wording is Claude's). To be made a real
+    // link after the beta phase: [words]{note} is the mark for such a link-to-come.
+    // A version headed "What this tool is for", which led with why a broker would use the tool, she found
+    // worse than this one; she kept its heading. (The four steps were named in the text for a moment, "Reflect, Observe,
+    // Analyze and Articulate", and taken out again at her request.)
     steps: [
-      { step: 'reflect', image: 'img/onboarding/reflect.jpg', play: 'reflect', text: ['When you want to change the world, a clear aim tells you what is relevant and what is not. Write down what you are aiming for and why, and use it as the reference for everything that follows.'] },
-      { step: 'map', image: 'img/onboarding/board.jpg', play: 'observe', text: ['Your aim is affected by many things at once, from single events to wider trends. Mapping what you notice, and how one thing shapes another, gives you one picture of the whole instead of separate impressions.'] },
-      { step: 'influence', image: 'img/onboarding/analyze.jpg', play: 'analyze', text: ['The picture remains incomplete until you contextualize your observations. Three preset quadrant charts help you make sense of the observations, and through them, the environment in which you will act.'] },
-      { step: 'carry', image: 'img/onboarding/articulate.jpg', play: 'articulate', text: ['The world does not change by one person acting alone. To conclude, write down what the first three steps have shown you. You finish with your thinking in a form you can share, ready to bring others in on the work.'] }
+      { num: '00', title: 'What this tool is for', drawing: 'img/drawings/brokering-ring.svg', text: [
+        'Brokers work between teams, fields and organisations. From there they see how any piece of work is shaped by many things at once, from pipelines and habits to strategies and worldviews. Together these make up the status quo.',
+        'Brokers define aspirations for what the status quo could become, and move it there through everyday practises. You can read more about the practises on [our website]{Sorry, beta testers: you are ahead of the website. It goes live in early 2027.}.',
+        // Until later on 2026-12-23: "In **four steps**, this tool helps you set out your aim and the status quo
+        // around it, in words you can share with others." Iida: it did not make sense.
+        'This tool helps you look at a situation of your own in this way. In **four steps** you write down what you are aiming for, map what shapes it, and put what you find into words that others can follow.'] },
+      { step: 'reflect', image: 'img/onboarding/reflect.jpg', play: 'reflect', text: ['Start from an aspiration of your own: something you want the status quo to become. Write down what you are aiming for and why. The aim is the reference for everything that follows.'] },
+      { step: 'map', image: 'img/onboarding/board.jpg', play: 'observe', text: ['Your aim is affected by many things at once, from single events to wider trends. Mapping what you notice, and how one thing shapes another, gives you one picture of the status quo around your aim instead of separate impressions.'] },
+      { step: 'influence', image: 'img/onboarding/analyze.jpg', play: 'analyze', text: ['A map shows what is there, not yet what to make of it. Each analysis sorts your observations by one question, such as where things are already heading or where to put your effort, so that you see where the status quo can move.'] },
+      { step: 'carry', image: 'img/onboarding/articulate.jpg', play: 'articulate', text: ['Moving the status quo takes other people. To finish, write down what the first three steps have shown you, in words that others can follow. You leave with your thinking in a form you can share.'] }
     ],
     // The buttons that move between the screens. On the last screen `next` gives way to `start`; `skip`
     // (from the welcome on) goes straight to the choice.

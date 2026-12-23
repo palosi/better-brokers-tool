@@ -271,24 +271,36 @@ BT.ui = (function () {
     if (play) BT.intro.play(scene, play);
   }
   // The front page has Tuike's drawing in place of a picture of the tool.
-  function drawing(src) {
+  function drawing(src, alt) {
     const boxEl = $('welcome-image'), img = document.createElement('img');
     boxEl.textContent = '';
     boxEl.className = 'drawing';
     img.src = src;
-    img.alt = '';
+    img.alt = alt || '';
     boxEl.appendChild(img);
   }
-  // Paragraphs; words between ** and ** are set in bold.
+  // Paragraphs; words between ** and ** are set in bold. [Words]{a note} are drawn as a link that leads
+  // nowhere yet: the note shows over it while the pointer or the keyboard is on it.
   function paragraphs(parent, list) {
     parent.textContent = '';
     [].concat(list).forEach(function (t) {
       if (!t) return;
       const p = document.createElement('p');
-      String(t).split('**').forEach(function (part, i) {
-        const e = i % 2 ? document.createElement('strong') : document.createTextNode(part);
-        if (i % 2) e.textContent = part;
-        p.appendChild(e);
+      String(t).split(/(\[[^\]]+\]\{[^}]+\})/).forEach(function (piece) {
+        const m = /^\[([^\]]+)\]\{([^}]+)\}$/.exec(piece);
+        if (m) {
+          const a = make('span', 'soon', m[1]);
+          a.tabIndex = 0;
+          a.setAttribute('data-note', m[2]);
+          a.setAttribute('aria-label', m[1] + '. ' + m[2]);
+          p.appendChild(a);
+          return;
+        }
+        piece.split('**').forEach(function (part, i) {
+          const e = i % 2 ? document.createElement('strong') : document.createTextNode(part);
+          if (i % 2) e.textContent = part;
+          p.appendChild(e);
+        });
       });
       parent.appendChild(p);
     });
@@ -310,11 +322,13 @@ BT.ui = (function () {
       title.textContent = '';
       if (s) {
         // A step's screen: its number in blue, as on the tabs, then its name.
-        const def = stepLabel(s.step), parts = def ? labelParts(def) : { num: '', name: '' };
+        // (The screen before the steps', on what brokering is, names its own number and title.)
+        const def = s.step ? stepLabel(s.step) : null;
+        const parts = def ? labelParts(def) : { num: s.num || '', name: s.title || '' };
         title.appendChild(make('em', '', parts.num));
         title.appendChild(document.createTextNode(parts.name));
         paragraphs($('welcome-text'), s.text);
-        picture(s.image, s.play);
+        if (s.drawing) drawing(s.drawing, s.alt); else picture(s.image, s.play);
       } else if (aim && !C.AIM_CHOICE) {
         // While the choice of aim is parked, the intro's last screen says that the intro is over and
         // that Start opens the tool (Iida, 2026-12-18).
@@ -325,8 +339,9 @@ BT.ui = (function () {
         title.textContent = W.aim || '';
         paragraphs($('welcome-text'), W.intro);
       } else {
+        // The front page: only the welcome, the two choices and the drawing (Iida, 2026-12-23).
         title.textContent = W.title;
-        paragraphs($('welcome-text'), W.text);
+        paragraphs($('welcome-text'), []);
         drawing(W.image);
       }
       $('welcome-image').hidden = aim && !!C.AIM_CHOICE;

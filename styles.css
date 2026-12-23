@@ -482,6 +482,10 @@ body:not(.on-board) #dock { display: none; }
 #welcome-words h1 em { margin-right: 10px; font-style: normal; color: var(--blue); }
 #welcome-text p { margin: 0 0 12px; font-size: 15.5px; line-height: 1.55; color: #333333; text-wrap: pretty; }
 #welcome-text p:last-child { margin-bottom: 0; }
+/* A link that leads nowhere yet (the website, during the beta): its note shows over it. */
+#welcome-text .soon { position: relative; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; cursor: help; border-radius: 3px; }
+#welcome-text .soon::after { content: attr(data-note); position: absolute; left: 50%; bottom: calc(100% + 8px); width: 230px; padding: 9px 12px; border-radius: 8px; background: #1d1d1d; color: #ffffff; font-size: 13px; line-height: 1.4; text-decoration: none; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; z-index: 5; }
+#welcome-text .soon:hover::after, #welcome-text .soon:focus::after { opacity: 1; transform: translate(-50%, 0); }
 #welcome-foot { position: absolute; left: 48px; right: 48px; bottom: 34px; display: flex; align-items: center; gap: 12px; }
 #welcome-foot button { padding: 10px 22px; border: 1.5px solid var(--blue); border-radius: 999px; background: none; color: var(--blue); font-size: 15px; font-weight: 700; }
 #welcome-foot button:hover { background: var(--blue-pale); }
@@ -567,15 +571,8 @@ body:not(.on-board) #dock { display: none; }
 .oba .ncard p { margin: 0; padding: 9px 10px 8px; font-size: 9.6px; line-height: 1.35; min-height: 44px; color: #111111; }
 .oba .ncard b { display: block; text-align: center; font-size: 7.6px; letter-spacing: 0.1em; padding: 5px 0; background: #eeeeee; color: #111111; transition: background 0.3s; }
 .oba .pt { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--blue); opacity: 0; transition: opacity 0.2s; }
-.oba img.sprite { position: absolute; width: 98px; height: 62px; }
+.oba img.sprite { position: absolute; width: 98px; height: 62px; max-width: none; }
 .oba .sprite.lift { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.18)); }
-.oba .art { position: absolute; left: 566px; top: 134px; width: 486px; height: 147px; background: #f6f6f3; opacity: 0; transition: opacity 0.25s; }
-.oba .art.on { opacity: 1; }
-.oba .art .in { position: absolute; left: 7px; top: 5px; width: 475px; transform: translateX(14px); opacity: 0; transition: transform 0.35s ease, opacity 0.35s ease; }
-.oba .art.on .in { transform: none; opacity: 1; }
-.oba .art .lb { display: inline-block; font-size: 7.6px; font-weight: 800; letter-spacing: 0.1em; color: var(--blue); }
-.oba .art h3 { margin: 9px 0 0; font-size: 14.6px; line-height: 1.2; font-weight: 700; color: #111111; }
-.oba .art .ans { position: absolute; left: 0; top: 57px; width: 475px; font-size: 11.6px; line-height: 1.5; color: #111111; white-space: pre-wrap; }
 .oba .btnflash { position: absolute; border-radius: 999px; background: rgba(0, 0, 0, 0.18); opacity: 0; transition: opacity 0.12s; }
 
 /* ---- the document made by Save as PDF: only it is printed, and it only shows in print ---- */
